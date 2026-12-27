@@ -204,8 +204,8 @@ Without one, swipe, use the arrow keys, or press the arrows.
 - **In the app:** press "Read side by side" or "Read along" when a book is done.
 - **With the kit:** start either script without a book. Its page lists your books under
   "Your books"; press "Read" beside one.
-- **A book already in English:** choose it in the app and press "Read it now". Nothing is
-  translated; the English runs across both pages. Make the audiobook too to hear it.
+- **A book already in English:** choose "Just read it" in the app. No audiobook is needed and
+  nothing is translated; the English runs across both pages. Make the audiobook too to hear it.
 - **On the [website](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/):**
   choose the two files yourself, on a phone too. They stay on your device: nothing is uploaded.
 

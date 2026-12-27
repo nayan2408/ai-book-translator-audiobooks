@@ -88,7 +88,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-heigh
   <div id="choice">
     <fieldset class="opts"><legend class="unseen">What to make</legend>
       <label><input type="radio" name="kind" value="translate"><span>Translate it</span></label>
-      <label><input type="radio" name="kind" value="audiobook"><span>Make an audiobook</span></label></fieldset>
+      <label><input type="radio" name="kind" value="audiobook"><span>Make an audiobook</span></label>
+      <label><input type="radio" name="kind" value="read"><span>Just read it</span></label></fieldset>
     <p class="lead" id="lead"></p>
   </div>
 </div>
@@ -98,7 +99,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-heigh
 <label class="book" id="drop">
   <div class="page l" aria-hidden="true">
     <div class="first" data-for="translate"><span lang="ja">第一章</span><span lang="pl">Rozdział pierwszy</span><span lang="ar">الفصل الأول</span><span lang="fr">Premier chapitre</span><span lang="ru">Глава первая</span></div>
-    <div class="first" data-for="audiobook">Call me Ishmael.</div>
+    <div class="first" data-for="audiobook read">Call me Ishmael.</div>
   </div><i class="ribbon"></i>
   <div class="page r">
     <input type="file" id="file">
@@ -175,9 +176,10 @@ const TEXT = {
   audiobook: { lead: 'From a book in English.', title: 'Title',
                ask: 'Hear how it sounds', sampled: 'How does it sound?', go: 'Make the whole audiobook',
                sampling: 'Reading a minute aloud', working: 'Reading your book aloud', done: 'Your audiobook is ready' },
+  read: { lead: 'A book in English, as it is. Nothing to wait for.', title: 'Title', ask: 'Ready to read' },
 };
 const ENDED = { failed: 'That did not work', stopped: 'Stopped for now', interrupted: 'Carry on?' };
-let kind = location.hash === '#audiobook' ? 'audiobook' : 'translate';
+let kind = ['#audiobook', '#read'].includes(location.hash) ? location.hash.slice(1) : 'translate';
 let state = null, book = null, job = null, timer = null, player = new Audio(), loading = 0;
 let early = null, opening = '';  // The file being read.
 let aside = false;  // The last job is over and out of the way.
@@ -238,11 +240,11 @@ let shown = '';
 function show() {
   const now = step();
   if (now === 'working' || now === 'ended' || now === 'done') kind = job.kind;
-  const text = TEXT[kind], foreign = kind === 'audiobook' && book?.english === false;
+  const text = TEXT[kind], foreign = kind !== 'translate' && book?.english === false;
   const already = kind === 'translate' && book?.english === true && $('to').value === 'English';
   const asking = now === 'form', model = chosenModel(), cannot = kind === 'translate' && !model;
   for (const radio of document.getElementsByName('kind')) radio.checked = radio.value === kind;
-  for (const part of document.querySelectorAll('[data-for]')) part.hidden = part.dataset.for !== kind;
+  for (const part of document.querySelectorAll('[data-for]')) part.hidden = !part.dataset.for.split(' ').includes(kind);
   for (const each of ['translate', 'audiobook']) if (form[`format-${each}`].options.length < 2) form[`format-${each}`].parentNode.hidden = true;
   history.replaceState(null, '', '#' + kind);
 
@@ -273,17 +275,14 @@ function show() {
   // Right page: what to do with it
   $('ask').hidden = !asking;
   $('instead').hidden = $('switch').hidden = !foreign && !already;
-  $('instead').textContent = foreign ? 'This book is not in English. Audiobooks are read in English.' : 'There is nothing to translate, unless you want another language.';
+  $('instead').textContent = foreign ? `This book is not in English. ${kind === 'read' ? 'Translate it, then read both side by side.' : 'Audiobooks are read in English.'}` : 'There is nothing to translate, unless you want another language.';
   $('switch').textContent = foreign ? 'Translate it' : 'Make the audiobook';
   $('switch').classList.toggle('red', !already);
   // A book in English needs no translation to be read.
-  $('read').hidden = !already && !(kind === 'audiobook' && book?.english !== false);
-  $('read').className = already ? 'red big' : 'link';
-  $('read').textContent = already ? 'Read it now' : 'Or just read it, without sound';
-  $(already ? 'instead' : 'actions').after($('read'));  // Under the audiobook's buttons, not before them.
+  $('read').hidden = !already && !(kind === 'read' && !foreign);
   $('who').hidden ||= foreign;
   $('into').hidden ||= !asking;
-  $('actions').hidden = foreign || already || cannot;
+  $('actions').hidden = foreign || already || cannot || kind === 'read';
   const [first, second] = sampled() ? [$('go'), $('sample')] : [$('sample'), $('go')];
   first.classList.add('red'); second.classList.remove('red');
   if ($('actions').firstElementChild !== first) $('actions').prepend(first);
@@ -388,7 +387,7 @@ function choose(next) { kind = next; player.pause(); message(''); fill(); show()
 
 async function read() {
   try {
-    const title = kind === 'audiobook' ? form.title.value : '';
+    const title = kind === 'translate' ? '' : form.title.value;
     const made = await call('/api/read', { book: book.book, title, author: form.author.value });
     location.href = engine.reader(made.read);
   } catch (error) { message(error.message); }
