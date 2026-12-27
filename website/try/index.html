@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test: translate and read aloud in the browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../theme.css">
+<style>
+main { max-width: 760px; margin: 0 auto; padding: 28px 26px 80px 16px; }
+h1 { font-size: clamp(34px, 6vw, 48px); margin-bottom: 12px; }
+.lead { font-size: 18px; max-width: 60ch; }
+section { padding: clamp(18px, 4vw, 30px); margin-top: 26px; }
+h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em; margin-bottom: 14px; }
+label span { display: block; font-weight: 600; font-size: 15px; margin-bottom: 5px; }
+textarea { width: 100%; min-height: 150px; padding: 12px; border: 2px solid var(--edge); border-radius: 4px; background: var(--paper); color: inherit; font: 18px/1.6 var(--serif); }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+.soft { color: var(--soft); font-size: 15px; }
+.facts { margin: 14px 0 0; padding: 12px 14px; background: var(--lit); border-radius: 4px; font-size: 15px; overflow-wrap: anywhere; }
+progress { width: 100%; height: 14px; margin-top: 16px; }
+#english { font: 19px/1.6 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+audio { width: 100%; margin-top: 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+td { border-top: 1px solid var(--line); padding: 7px 0; font-variant-numeric: tabular-nums; }
+td:last-child { text-align: right; padding-left: 12px; }
+.bad { color: var(--hot); font-weight: 600; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+<h1>One paragraph, all in your browser</h1>
+<p class="lead">A test for the web app. Your text is translated and read aloud on this computer. It is not sent anywhere.</p>
+
+<section class="card raised">
+  <h2>Text</h2>
+  <label><span>In any language</span><textarea id="text"></textarea></label>
+  <div class="row"><button type="button" data-sample="ja">Japanese</button><button type="button" data-sample="pl">Polish</button></div>
+  <div class="facts" id="facts"></div>
+  <div class="row"><button type="button" class="red" id="go">Download and translate</button><button type="button" id="remove" hidden>Delete the models</button></div>
+  <progress id="bar" max="1" hidden></progress>
+  <p class="soft" id="note" role="status"></p>
+  <p class="bad" id="error" hidden></p>
+</section>
+
+<section class="card raised" id="result" hidden>
+  <h2>English</h2>
+  <div id="english" lang="en"></div>
+  <audio id="sound" controls hidden></audio>
+</section>
+
+<section class="card raised">
+  <h2>How it went</h2>
+  <table id="log"></table>
+</section>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const WLLAMA = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/';
+const KOKORO = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
+const MODEL = { repo: 'tencent/Hy-MT3-1.8B-GGUF', file: 'Hy-MT3-1.8B-Q4_K_M.gguf', bytes: 1348432160 };
+const VOICE = 'onnx-community/Kokoro-82M-v1.0-ONNX';
+const asked = new URLSearchParams(location.search);
+const gpu = await navigator.gpu?.requestAdapter().catch(() => null) ?? null;
+// The graphics chip needs the full voice; the processor does better with the small one.
+const voiceKind = asked.get('voice') === 'small' || !gpu ? { dtype: 'q8', device: 'wasm', bytes: 92361116 }
+                                                         : { dtype: 'fp32', device: 'webgpu', bytes: 325532232 };
+const SAMPLES = {
+  ja: '私はその人を常に先生と呼んでいた。だからここでもただ先生と書くだけで本名は打ち明けない。これは世間を憚かる遠慮というよりも、その方が私にとって自然だからである。私はその人の記憶を呼び起すごとに、すぐ「先生」といいたくなる。',
+  pl: 'W początkach roku 1878, kiedy świat polityczny zajmował się pokojem san-stefańskim, wyborem nowego papieża albo szansami europejskiej wojny, warszawscy kupcy tudzież inteligencja pewnej okolicy Krakowskiego Przedmieścia niemniej gorąco interesowała się przyszłością galanteryjnego sklepu pod firmą J. Mincel i S. Wokulski.',
+};
+const mb = n => n < 1e9 ? `${Math.round(n / 1e6)} MB` : `${(n / 1e9).toFixed(2)} GB`;
+const log = (what, value) => { const row = $('log').insertRow(); row.insertCell().textContent = what; row.insertCell().textContent = value; };
+const timed = async work => { const from = performance.now(); const result = await work(); return [result, (performance.now() - from) / 1000]; };
+const say = (text, share) => { $('note').textContent = text; $('bar').hidden = !text; if (share == null) $('bar').removeAttribute('value'); else $('bar').value = share; };
+
+$('text').value = SAMPLES.ja;
+for (const b of document.querySelectorAll('[data-sample]')) b.onclick = () => { $('text').value = SAMPLES[b.dataset.sample]; };
+$('facts').textContent = `Downloads once: the translation model, ${mb(MODEL.bytes)}, from huggingface.co/${MODEL.repo}, and the voice, ` +
+  `${mb(voiceKind.bytes)}, from huggingface.co/${VOICE}. They are kept in this browser's own storage for this site.`;
+log('Graphics chip in the browser', gpu ? `yes, ${gpu.info?.vendor ?? ''} ${gpu.info?.architecture ?? ''}` : 'no: slower');
+log('Largest piece it can hold', gpu ? mb(gpu.limits.maxBufferSize) : 'none');
+log('Memory the browser reports', navigator.deviceMemory ? `${navigator.deviceMemory} GB or more` : 'not told');
+
+async function translate(text) {
+  const { Wllama } = await import(WLLAMA + 'index.min.js');
+  const wllama = new Wllama({ default: WLLAMA + 'wasm/wllama.wasm' }, { suppressNativeLog: true });
+  try {
+    const [, load] = await timed(() => wllama.loadModelFromHF({ repo: MODEL.repo, file: MODEL.file }, { n_ctx: 2048, n_parallel: 1,
+      progressCallback: ({ loaded, total }) => say(loaded < total ? `Downloading the translation model: ${mb(loaded)} of ${mb(total)}` : 'Loading the translation model', loaded < total ? loaded / total : null) }));
+    log('Get and load the translation model', `${load.toFixed(1)} s`);
+    say('Translating');
+    $('result').hidden = false;
+    let first = 0; const began = performance.now();
+    const prompt = `Translate the following text into English. Note that you must ONLY output the translated result without any additional explanation:\n\n${text}`;
+    let english = '', count = 0;
+    const stream = await wllama.createChatCompletion({ messages: [{ role: 'user', content: prompt }], stream: true,
+      max_tokens: 1000, temperature: 0.7, top_p: 0.6, top_k: 20, repeat_penalty: 1.05, seed: 1 });
+    for await (const piece of stream) {
+      const more = piece.choices[0]?.delta?.content;
+      if (!more) continue;
+      first ||= performance.now();
+      english += more; count++;
+      $('english').textContent = english;
+    }
+    const seconds = (performance.now() - began) / 1000;
+    log('Translate', `${seconds.toFixed(1)} s, first word after ${((first - began) / 1000).toFixed(1)} s`);
+    log('Speed', `${(count / ((performance.now() - first) / 1000)).toFixed(1)} word pieces a second`);
+    log('A 90,000-word novel at this speed', `about ${(seconds / english.split(/\s+/).length * 90000 / 3600).toFixed(1)} hours`);
+    return english.trim();
+  } finally { await wllama.exit(); }  // Its memory is needed for the voice.
+}
+
+async function readAloud(english) {
+  const { KokoroTTS } = await import(KOKORO);
+  const [tts, load] = await timed(() => KokoroTTS.from_pretrained(VOICE, { dtype: voiceKind.dtype, device: voiceKind.device,
+    progress_callback: p => { if (p.status === 'progress' && p.total > 1e7) say(`Downloading the voice: ${mb(p.loaded)} of ${mb(p.total)}`, p.loaded / p.total); } }));
+  log(`Get and load the voice (${voiceKind.dtype}, ${voiceKind.device})`, `${load.toFixed(1)} s`);
+  say('Reading aloud');
+  const parts = []; let rate = 24000;
+  const [, seconds] = await timed(async () => {
+    for (const sentence of english.match(/[^.!?]+[.!?]*["”’)]*\s*/g) ?? [english]) {
+      const sound = await tts.generate(sentence.trim(), { voice: 'af_heart' });
+      parts.push(sound.audio, new Float32Array(sound.sampling_rate * .3)); rate = sound.sampling_rate;
+    }
+  });
+  const length = parts.reduce((n, p) => n + p.length, 0);
+  log('Read aloud', `${(length / rate).toFixed(1)} s of sound in ${seconds.toFixed(1)} s, ${(length / rate / seconds).toFixed(1)} times real time`);
+  $('sound').src = URL.createObjectURL(wav(parts, length, rate)); $('sound').hidden = false;
+  window.sound = { parts, length, rate };
+  await tts.model.dispose?.();
+}
+
+function wav(parts, length, rate) {
+  const data = new DataView(new ArrayBuffer(44 + length * 2)), word = (at, text) => [...text].forEach((c, i) => data.setUint8(at + i, c.charCodeAt(0)));
+  word(0, 'RIFF'); data.setUint32(4, 36 + length * 2, true); word(8, 'WAVEfmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true);
+  data.setUint16(22, 1, true); data.setUint32(24, rate, true); data.setUint32(28, rate * 2, true); data.setUint16(32, 2, true); data.setUint16(34, 16, true);
+  word(36, 'data'); data.setUint32(40, length * 2, true);
+  let at = 44;
+  for (const part of parts) for (const s of part) { data.setInt16(at, Math.max(-1, Math.min(1, s)) * 32767, true); at += 2; }
+  return new Blob([data], { type: 'audio/wav' });
+}
+
+$('go').onclick = async () => {
+  $('go').disabled = true; $('error').hidden = true; window.finished = false;
+  try {
+    const text = $('text').value.trim();
+    const english = asked.get('only') === 'voice' ? 'I always called that person Teacher. So here too, I will simply write Teacher, and not reveal his real name.' : await translate(text);
+    if (asked.get('only') !== 'translation') await readAloud(english);
+    say(''); $('remove').hidden = false;
+  } catch (error) { say(''); $('error').hidden = false; $('error').textContent = `It stopped: ${error.message ?? error}`; console.error(error); }
+  $('go').disabled = false; window.finished = true;
+};
+$('remove').onclick = async () => {
+  const root = await navigator.storage.getDirectory();
+  for await (const name of root.keys()) await root.removeEntry(name, { recursive: true });
+  for (const name of await caches.keys()) await caches.delete(name);
+  $('remove').hidden = true; $('note').textContent = 'Deleted.';
+};
+</script>
+</body>
+</html>
