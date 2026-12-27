@@ -94,6 +94,23 @@ _ABBREVIATIONS: list[tuple[str, str]] = [
     (r"\bw/o(?=\s)", "without"),
 ]
 
+# Titles in front of a name. They need their capital, because "col" and "gen" are also
+# words that can end a sentence, and no number after them, as in "Rev. 21:4".
+_ABBREVIATIONS += [
+    (rf"\b(?-i:{title})\.(?=\s+[^\W\d])", spoken)
+    for title, spoken in {
+        "Lt": "Lieutenant",
+        "Sgt": "Sergeant",
+        "Capt": "Captain",
+        "Col": "Colonel",
+        "Gen": "General",
+        "Rev": "Reverend",
+        "Mme": "Madame",
+        "Mlle": "Mademoiselle",
+        "Messrs": "Messieurs",
+    }.items()
+]
+
 # Symbols that have a spoken equivalent. Order matters: the multi-character
 # ones must go first.
 _SYMBOLS: list[tuple[str, str]] = [
