@@ -187,6 +187,9 @@ from kit.narrate import speakable
 
 for written, expected in {
     "Louis XIX": "Louis the Nineteenth",
+    "John V. Lindsay": "John V. Lindsay",
+    "George V. Higgins": "George V. Higgins",
+    "Pope Leo XIII.": "Pope Leo the Thirteenth.",
     "Pope Leo XIII": "Pope Leo the Thirteenth",
     "Pope John XXIII": "Pope John the Twenty-third",
     "with Henry I went": "with Henry I went",

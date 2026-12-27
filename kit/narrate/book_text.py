@@ -75,7 +75,7 @@ _NUMBERED = re.compile(
     re.IGNORECASE)
 _REIGN = re.compile(
     r"\b(Henry|Louis|George|Edward|Richard|Charles|James|William|Elizabeth|Philip|"
-    rf"Frederick|Napoleon|Nicholas|Alexander|Catherine|Pius|Benedict|Leo|John Paul|John|Ramses)\s+({_ROMAN})\b")
+    rf"Frederick|Napoleon|Nicholas|Alexander|Catherine|Pius|Benedict|Leo|John Paul|John|Ramses)\s+(?![VX]\.\s+[A-Z])({_ROMAN})\b")
 _REIGN_ORDINALS = ("_ First Second Third Fourth Fifth Sixth Seventh Eighth Ninth Tenth Eleventh "
                    "Twelfth Thirteenth Fourteenth Fifteenth Sixteenth Seventeenth "
                    "Eighteenth Nineteenth Twentieth Twenty-first Twenty-second Twenty-third").split()
