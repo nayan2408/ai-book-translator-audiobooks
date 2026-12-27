@@ -378,6 +378,9 @@ class Handler(BaseHTTPRequestHandler):
             name = parse_qs(url.query).get("name", [""])[0]
             return self._json({"book": save_upload(name, self.rfile, length)})
         asked = json.loads(self.rfile.read(length) or b"{}")
+        if url.path == "/api/read":
+            title, author = (" ".join(str(asked.get(k) or "").split()) for k in ("title", "author"))
+            return self._json({"read": steps.read_as_is(in_books(str(asked.get("book", ""))), title, author).name})
         if url.path == "/api/start":
             start(asked)
         elif url.path == "/api/stop" and job:

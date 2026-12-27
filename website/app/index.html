@@ -124,12 +124,13 @@ legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
   <div class="row actions">
     <button class="red" id="go"></button>
     <button type="button" id="sample">Try a sample first</button>
+    <button type="button" id="read" data-for="audiobook">Read it now</button>
   </div>
 </section>
 </form>
 
 <section class="card raised" id="shelf" aria-labelledby="h-shelf" hidden>
-  <h2 id="h-shelf">Read side by side</h2>
+  <h2 id="h-shelf">Open in the reader</h2>
   <div class="row" id="readable"></div>
 </section>
 
@@ -156,7 +157,7 @@ const $ = id => document.getElementById(id), form = $('form');
 const TEXT = {
   translate: { heading: 'Translate a book', intro: 'Any of 102 languages. The book’s own language is detected.',
                go: 'Translate the whole book', title: 'Title in the translation' },
-  audiobook: { heading: 'Make an audiobook', intro: 'From a book in English.',
+  audiobook: { heading: 'Make an audiobook', intro: 'From a book in English. You can also read it here, without making one.',
                go: 'Make the audiobook', title: 'Title' },
 };
 let kind = location.hash === '#audiobook' ? 'audiobook' : 'translate';
@@ -222,7 +223,8 @@ function show() {
   form.author.value = book.author;
   if (wrongForAudio) message('This book is not in English. Translate it first, then narrate the result.', false,
     el('button', { type: 'button', textContent: 'Translate it', onclick: () => choose('translate') }));
-  else if (nothingToDo) message('This book is already in English.', false,
+  else if (nothingToDo) message('This book is already in English. There is nothing to translate.', false,
+    el('button', { type: 'button', className: 'red', textContent: 'Read it now', onclick: read }),
     el('button', { type: 'button', textContent: 'Make the audiobook', onclick: () => choose('audiobook') }));
   else message('');
 
@@ -299,6 +301,15 @@ function listBooks() {
 
 const readButton = (file, text) => el('button', { type: 'button', textContent: text,
   onclick: () => { location.href = engine.reader(file); } });
+
+// A book in English needs no translation to be read.
+async function read() {
+  try {
+    const title = kind === 'audiobook' ? form.title.value : '';
+    const made = await call('/api/read', { book: book.book, title, author: form.author.value });
+    location.href = engine.reader(made.read);
+  } catch (error) { message(error.message, true); scrollTo({ top: 0, behavior: 'smooth' }); }
+}
 
 async function open(name) {
   const mine = ++loading;
@@ -403,6 +414,7 @@ for (const type of ['dragover', 'dragleave', 'drop']) document.addEventListener(
 });
 form.onsubmit = e => { e.preventDefault(); start(false); };
 $('sample').onclick = () => start(true);
+$('read').onclick = read;
 $('stop').onclick = async () => { job = await call('/api/stop', {}); follow(); };
 $('to').onchange = () => { const typed = [form.title.value, form.author.value]; show(); [form.title.value, form.author.value] = typed; };
 $('speed').oninput = e => {

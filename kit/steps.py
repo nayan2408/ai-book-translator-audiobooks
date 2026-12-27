@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import ebook, epub, reader
 from .languages import LANGUAGES, is_english
+from .narrate.document import Document
 from .narration import WORDS_PER_MINUTE, chapters_of
 from .translation import passages, size
 
@@ -80,6 +81,24 @@ def save_translation(output: Path, plan: Plan, results: list[list[str]], to: str
         return title, None
     chapters = reader.from_translation(plan.groups, [result for result, _ in results])
     return title, reader.save(reader.beside(output), chapters, title, author, LANGUAGES[to])
+
+
+def read_as_is(path: Path, title: str | None = None, author: str | None = None) -> Path:
+    """The reader's file for a book already in English: its own text, no original beside it.
+    One that has originals or a voice already is left as it is, for they took work to make."""
+    book = ebook.load(path)
+    if is_english(book.markdown) is False:
+        raise ebook.EbookError("this book is not in English; translate it first")
+    beside = reader.beside(path)
+    old = reader.load(beside)
+    if old and (old.get("audio") or any(s[0] for c in old["chapters"] for b in c["blocks"] for s in b["s"])):
+        return beside
+    title = title or book.title or path.stem.replace("_", " ")
+    document, _ = chapters_of(book, title)
+    if not document.chapters:
+        raise ebook.EbookError("No readable text was found in this book")
+    chapters = reader.with_sound(Document(document.everything), [], None)
+    return reader.save(beside, chapters, title, author or book.author, "en")
 
 
 def doubts(results: list[list[str]]) -> list[str]:

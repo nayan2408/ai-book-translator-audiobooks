@@ -59,6 +59,11 @@ def details(name: str) -> dict:
     return steps.details(BOOKS / name)
 
 
+def read_as_is(asked: dict) -> dict:
+    title, author = (asked.get("title") or "").strip(), (asked.get("author") or "").strip()
+    return {"read": steps.read_as_is(BOOKS / asked["book"], title, author).name}
+
+
 # --- translating -----------------------------------------------------------------
 
 def plan_translation(asked: dict) -> dict:

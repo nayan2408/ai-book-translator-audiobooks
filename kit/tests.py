@@ -502,6 +502,21 @@ second = read["chapters"][1]["blocks"][0]["s"][0]
 ok("page: the original is still beside the sentence that is read", second[0] == "Rozdział 2" and
    abs(second[2] - (len(frames[0]) + 33) * 1024 / 24000) < .02, read["chapters"][1])
 
+# a book already in English is read as it is, with no translation
+made = ask("read_as_is", {"book": "b.txt", "title": "Cats"})
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("page: an English book opens in the reader without translating", made.get("read") == "b.reader.json" and read and
+   read["title"] == "Cats" and read["audio"] is None and
+   all(not s[0] and len(s) == 2 for c in read["chapters"] for b in c["blocks"] for s in b["s"]), made)
+(browser.BOOKS / "c.txt").write_text("To jest dom, w którym nie ma nikogo, i tak się to skończyło. " * 40, encoding="utf-8")
+ok("page: only an English book is read as it is", "translate it first" in ask("read_as_is", {"book": "c.txt"}).get("error", ""))
+read["audio"], read["chapters"][0]["blocks"][0]["s"][0][1:] = "b.m4b", ["The cat. ", 1.5]
+(browser.BOOKS / "b.reader.json").write_text(json.dumps(read), encoding="utf-8")
+ask("read_as_is", {"book": "b.txt"})
+ok("page: reading again keeps the times of the voice", reader.load(browser.BOOKS / "b.reader.json")["audio"] == "b.m4b")
+ask("read_as_is", {"book": "a-en.epub"})
+ok("page: reading a translated book keeps its original", reader.load(browser.BOOKS / "a-en.reader.json")["chapters"][1]["blocks"][0]["s"][0][0] == "Rozdział 2")
+
 # Word files where pandoc cannot run
 import pypandoc
 (D / "w.md").write_text("---\ntitle: The Lamp\nauthor: Ann Ray\n---\n\n# One\n\nIt *rained*.\n\n- a thing\n\n"

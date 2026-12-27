@@ -388,6 +388,12 @@ export async function call(path, body) {
       await store.save(free, new Blob([await body.arrayBuffer()], { type: type(free) }));
       return { book: free };
     }
+    case '/api/read': {
+      await give(body.book);
+      const made = await python().call('read_as_is', body);
+      await keep(made);
+      return made;
+    }
     case '/api/start': await start(body); return job;
     case '/api/stop':
       if (job?.state === 'running') { halt(); await running; }
