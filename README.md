@@ -219,9 +219,10 @@ pauses, so now and then the light is a sentence off.
 - **One book at a time.** A second one is refused until the first is done.
 - **Sleep.** The computer is kept awake, but closing a laptop's lid still pauses it.
 
-In the browser it is slower. On the same laptop, a page or so of translation takes about 25
-seconds, so a novel should take three or four hours, and making an audiobook takes about as
-long as listening to it. The page works out the time left on your own computer.
+In the browser it is slower. On the same laptop, a page or so of translation takes 25 seconds
+to a minute, depending on what else is running. A novel should take three to seven hours, and
+its audiobook about as long as listening to it. The page works out the time left on your own
+computer.
 
 ## How it works
 

@@ -19,7 +19,7 @@ const VOICES = {
   cores: { device: 'wasm', dtype: 'fp32', size: 325_532_232 },  // About 1 GB.
   core: { device: 'wasm', dtype: 'q8', size: 92_361_116 },
 };
-const FRESH = 8;  // Passages before the translation model is started again: it keeps about 50 MB from each.
+const FRESH = 5;  // Requests before the translation model is started again: it keeps up to 100 MB from each.
 const PROGRAMS = 21e6;  // What this site itself sends to run them, compressed.
 const library = await (await fetch(here('library.json'))).json();
 const adapter = await navigator.gpu?.requestAdapter().catch(() => null) ?? null;
@@ -238,12 +238,17 @@ async function translate(mine, asked) {
   mine.total = passages.length; mine.done = results.filter(Boolean).length;
   const clock = new Clock('translate', passages.reduce((n, p, i) => n + (results[i] ? 0 : p.size), 0));
   let model, failures = 0, since = 0;
-  const load = async () => { model = await translator(noting(mine)); since = 0; noting(mine)(mine.done || mine.total === 1 ? 'Translating' : 'Translating the first page'); };
+  const load = async () => {
+    const before = clock.done ? mine.note : mine.done || mine.total === 1 ? 'Translating' : 'Translating the first page';
+    model = await translator(noting(mine)); since = 0; noting(mine)(before);
+  };
 
   const reply = async ({ ask, seed, limit }) => {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
+        if (model && since >= FRESH) { await model.exit(); model = null; }
         model ?? await load();
+        since++;
         const { choices: [said] } = await model.createChatCompletion({ messages: [{ role: 'user', content: ask }], max_tokens: limit, seed, ...library.translator.settings });
         failures = 0;
         return [said.message.content ?? '', said.finish_reason === 'stop'];
@@ -261,7 +266,6 @@ async function translate(mine, asked) {
     results[number] ??= await store.get('passages', key);  // The same words twice in a book.
     if (results[number]) continue;
     clock.begin();
-    if (model && since++ >= FRESH) { await model.exit(); model = null; }
     if (!model) { const first = !clock.done; await load(); if (first) clock.begin(); }
     let said = await python().call('passage', number);
     while (said.ask) said = await python().call('answer', ...await reply(said));

@@ -149,8 +149,8 @@ one short book end to end. If the page uses what you changed, run `python -m kit
 - Files are written aside and renamed, so a half-made one never looks finished.
 - kokoro-onnx 0.7 raises on text over 510 phonemes even when only counting it, so
   `count_tokens` counts phonemes. Test with a paragraph of 150 words or more.
-- In the browser the translation model keeps about 50 MB more after every passage (wllama has
-  no switch for that cache), so `engine.js` starts it again every `FRESH` passages. The voice
+- In the browser the translation model keeps up to 100 MB more after every request (wllama has
+  no switch for that cache), so `engine.js` starts it again every `FRESH` requests. The voice
   needs more memory and time the longer the pieces, so `AT_A_TIME` in `kit/browser.py` is
   below the kit's 400. On the graphics chip it takes 3 GB, which made an 8 GB Mac swap 43 GB
   in four minutes; hence the processor there, with several cores thanks to `website/isolate.js`.
