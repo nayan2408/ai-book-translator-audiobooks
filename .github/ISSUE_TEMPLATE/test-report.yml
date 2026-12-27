@@ -1,0 +1,49 @@
+name: It worked (or not) on my machine
+description: Test results from Windows, Linux, a full-length book or a heavy model.
+title: "Test report: "
+labels: [test report]
+body:
+  - type: markdown
+    attributes:
+      value: A failure is as useful as a success. No coding needed.
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What did you try?
+      options:
+        - label: Setup
+        - label: Translating
+        - label: Making an audiobook
+        - label: Reading side by side
+        - label: A full-length book, from start to finish
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options:
+        - "Yes"
+        - Partly
+        - "No"
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer
+      description: System and version, memory, graphics card. For the website, your browser too.
+      placeholder: Windows 11, 32 GB, NVIDIA RTX 4070 12 GB
+    validations:
+      required: true
+  - type: input
+    id: book
+    attributes:
+      label: The book and the model
+      description: Language, length, and the translation model or voice.
+      placeholder: Japanese, 90,000 words, 7b, af_heart
+  - type: textarea
+    id: story
+    attributes:
+      label: How it went, and how long each step took
+      description: If something stopped, paste the last lines. Folder paths can contain your user name, so take it out first.
+    validations:
+      required: true

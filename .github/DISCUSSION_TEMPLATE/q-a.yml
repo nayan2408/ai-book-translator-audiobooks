@@ -1,0 +1,18 @@
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What are you trying to do, and where are you stuck?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+      description: Commands, or what you pressed. Take your user name out of folder paths.
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer, if it matters
+      placeholder: Windows 11, 16 GB, no graphics card

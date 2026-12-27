@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use this project in your work, please cite it. Please cite the models it runs too; the README lists their papers.
+title: AI Book Translator & Audiobooks
+abstract: >-
+  Translates ebooks from 102 languages into English and turns them into audiobooks,
+  with open models on the reader's own computer.
+type: software
+authors:
+  - name: AI Book Translator & Audiobooks contributors
+repository-code: https://github.com/rohitdavas/ai-book-translator-audiobooks
+url: https://rohitdavas.github.io/ai-book-translator-audiobooks/
+license: MIT
+keywords:
+  - machine translation
+  - text to speech
+  - audiobook
+  - ebook
+  - local AI

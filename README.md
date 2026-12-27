@@ -23,6 +23,10 @@ used and extended through one: open the folder in your agent and say what you wa
 | `translate.py` | an ebook in any of 102 languages | the same book in English, as an EPUB |
 | `audiobook.py` | an ebook in English | an audiobook (`.m4b`) with chapters and cover |
 
+**Read your translated book in [Lull](https://rohitdavas.github.io/lull/)**,
+a quiet reader in your browser from the same maker. Open the EPUB and it remembers your
+place. No account, and the file is not uploaded.
+
 **Contents:** [In your browser](#in-your-browser) · [The kit](#the-kit) · [Is it for you?](#is-it-for-you) ·
 [Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
 [Reading side by side](#reading-both-side-by-side) ·
@@ -169,6 +173,12 @@ The book's language is detected; `python3 translate.py --languages` lists all 10
 
 Passages that look doubtful are listed at the end. One that cannot be translated stays
 in its own language, so nothing goes missing.
+
+**To read the result**, any EPUB reader will do. [Lull](https://rohitdavas.github.io/lull/)
+needs nothing installed:
+open the page and choose `book-en.epub` (or the `.md`). It has sepia, light and dark themes,
+keeps highlights, works offline after the first visit, and keeps your books in your browser.
+It is [open source](https://github.com/rohitdavas/lull) too.
 
 ## Making an audiobook
 

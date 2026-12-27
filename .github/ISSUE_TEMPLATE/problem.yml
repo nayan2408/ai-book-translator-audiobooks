@@ -1,0 +1,74 @@
+name: Something went wrong
+description: A crash, a wrong result, or setup that fails.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for telling us. For a poor translation, use the "A translation came out wrong" form.
+        Please do not report a security problem here: see [SECURITY.md](https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/SECURITY.md).
+  - type: dropdown
+    id: part
+    attributes:
+      label: Where did it go wrong?
+      options:
+        - Setup
+        - Translating
+        - Making an audiobook
+        - The page for entering a book's details
+        - Reading side by side
+        - The website
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: ran
+    attributes:
+      label: What did you do?
+      description: The command you ran, or what you pressed.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: printed
+    attributes:
+      label: What did it print?
+      description: The last 20 lines or so. Folder paths can contain your user name, so take it out first.
+      render: text
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your system
+      options:
+        - Mac with Apple silicon
+        - Mac with Intel
+        - Windows
+        - Linux
+        - Phone or tablet
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: More about your computer
+      description: The system's version, memory and graphics card. For the website, your browser too.
+      placeholder: Ubuntu 24.04, 16 GB, NVIDIA RTX 3060 12 GB
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version of the kit?
+      description: A release number, or what `git log -1 --format=%h` prints.
+      placeholder: v0.1.0
+  - type: input
+    id: book
+    attributes:
+      label: The book's format and language
+      description: A link helps if the book is in the public domain. Please do not attach a book under copyright.
+      placeholder: EPUB, Polish

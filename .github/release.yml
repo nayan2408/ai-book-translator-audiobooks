@@ -1,0 +1,16 @@
+# Sorts the pull requests when GitHub writes a release's notes ("Generate release notes").
+# The words for readers still come from CHANGELOG.md.
+changelog:
+  categories:
+    - title: New
+      labels: [enhancement]
+    - title: Voices and translation
+      labels: [voice, translation]
+    - title: Fixed
+      labels: [bug, accessibility]
+    - title: Guides and documents
+      labels: [documentation]
+    - title: Upkeep
+      labels: [dependencies]
+    - title: Everything else
+      labels: ["*"]

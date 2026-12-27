@@ -1,0 +1,56 @@
+name: Voice audition
+description: You ran an open source voice on a page of a book, or compared two voices.
+title: "Voice audition: "
+labels: [voice]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The voices we know of are on [the whiteboard](https://github.com/rohitdavas/ai-book-translator-audiobooks/blob/main/docs/whiteboards/models.md).
+        If you only compared the clips on the website, fill in the first and third boxes.
+  - type: input
+    id: voice
+    attributes:
+      label: The voice
+      description: Name and version, with a link.
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Its licence
+      placeholder: Apache 2.0
+  - type: textarea
+    id: sound
+    attributes:
+      label: How did it sound?
+      description: Pleasant for ten hours? Misread names, numbers or dates? Any odd noises?
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: What did it read?
+      description: A public-domain book, please, or a few lines you wrote yourself.
+  - type: input
+    id: computer
+    attributes:
+      label: Your computer
+      description: System, memory, graphics card.
+  - type: input
+    id: speed
+    attributes:
+      label: How fast was it?
+      description: Seconds of sound made per second, and memory used, if you know.
+  - type: textarea
+    id: clip
+    attributes:
+      label: A clip
+      description: GitHub does not take `.mp3` here. Put it in a `.zip`, or link to it.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Real people's voices
+      options:
+        - label: This is not a copy of a real person's voice made without their permission.
+          required: true

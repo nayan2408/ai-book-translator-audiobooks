@@ -1,0 +1,53 @@
+name: A translation came out wrong
+description: You read the original language, and a passage is wrong, missing or odd.
+labels: [translation]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No coding needed. One or two short passages are enough. Please use a public-domain book,
+        or quote only a sentence or two.
+  - type: input
+    id: languages
+    attributes:
+      label: From which language, into which?
+      placeholder: Polish to English
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Which translation model?
+      description: It is named when the translation starts. Macs use 1.8b unless told otherwise.
+      options:
+        - 1.8b
+        - 7b
+        - 7b-q8
+        - 30b
+        - I do not know
+    validations:
+      required: true
+  - type: textarea
+    id: original
+    attributes:
+      label: The original
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What the kit wrote
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What it should say
+      description: Your own words are fine. If only the feeling is off, say how.
+    validations:
+      required: true
+  - type: input
+    id: book
+    attributes:
+      label: The book
+      description: Title and author, with a link if it is in the public domain.

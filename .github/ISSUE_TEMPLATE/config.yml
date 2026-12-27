@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/rohitdavas/ai-book-translator-audiobooks/discussions/new?category=q-a
+    about: Not sure how something works, or whether it is a fault? Ask here.
+  - name: Suggest an idea
+    url: https://github.com/rohitdavas/ai-book-translator-audiobooks/discussions/new?category=ideas
+    about: A format, a voice, a language, or a better way to do something.
