@@ -221,8 +221,8 @@ pauses, so now and then the light is a sentence off.
 
 In the browser it is slower. On the same laptop, a page or so of translation takes 25 seconds
 to a minute, depending on what else is running. A novel should take three to seven hours, and
-its audiobook about as long as listening to it. The page works out the time left on your own
-computer.
+its audiobook one to two times as long as listening to it. The page works out the time left on
+your own computer.
 
 ## How it works
 
