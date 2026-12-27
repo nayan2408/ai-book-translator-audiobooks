@@ -7,13 +7,16 @@
   browser when you say so, and your book is not sent anywhere. Close the tab and it carries on
   later. Tried only in Chrome on an 8 GB Apple-silicon Mac, with a book of two short chapters.
   Not tried: Safari, Firefox, Windows, a whole novel.
-- The kit and the website now have the same page.
+- The kit and the website now have the same page. It takes one step at a time: add a book, try a
+  sample, then make the whole one. Everything else is under "Options".
+- A book already in English opens in the reader without being translated.
+- The narrator says the titles Lt., Sgt., Capt., Col., Gen., Rev., Mme., Mlle. and Messrs. in full.
 - A reader with the original and the translation side by side. The sentence being read
   aloud lights up in both, and pages turn with the voice or by swiping. It opens from the
   kit's page and works on the website with your own files. Tried in one browser (Chromium),
   on a chapter of four minutes.
-- You choose the translation model. The page shows the size, source and folder of each, offers
-  only those your computer can run, and downloads nothing before you say so. Setup no longer
+- You choose the translation model. The page suggests one and shows its size, source and folder,
+  offers only those your computer can run, and downloads nothing before you say so. Setup no longer
   downloads one by itself.
 - One look for every page: the website, the reader, the kit's page and the voice list
   (`website/theme.css`).

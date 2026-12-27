@@ -18,30 +18,14 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="theme.css">
 <style>
-:root{--bg:light-dark(#fff,#161614)}
 html{scroll-behavior:smooth;scroll-padding-top:16px}
-body{background:var(--bg);font-size:17px;line-height:1.55;overflow-x:clip}
-.band{padding:clamp(44px,6vw,88px) max(5vw,16px)}
-.in{max-width:1200px;margin:0 auto}
-h1{font-size:clamp(36px,5vw,60px)}h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
+h2{font-size:clamp(30px,3.8vw,46px);max-width:22ch}
 p{max-width:64ch}
-.lead{font-size:19px;margin-top:16px}
 button,.btn{padding:12px 20px}.solid{color:var(--bg)}
-.yellow{background:var(--yellow);color:var(--black);--ink:var(--black);--bg:#fff;--soft:#3f3a12;--line:#bfa400;--hot:#b00031}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;background:#fff;color:#000;padding:10px;z-index:9}
 
-nav{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:center;font-size:16px}
-nav b{margin-right:auto;font-size:17px}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
-#top{padding-top:14px;padding-bottom:clamp(36px,4vw,60px)}
-.head{display:grid;grid-template-columns:1.15fr 1fr;gap:20px 56px;align-items:end;margin:clamp(24px,3.4vw,48px) 0 clamp(24px,3vw,40px)}
-.head .lead{margin:0}
 .start{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:0 0 clamp(28px,3vw,44px);max-width:none}.start .btn{font-size:19px;min-height:58px;padding:0 28px}
 
-.book{display:grid;grid-template-columns:1fr 1fr;position:relative;color:#1b1b1b;filter:none;background:#fff;border-radius:5px;box-shadow:0 0 0 1px #131313,5px 5px 0 #f2efe2,5px 5px 0 1px #131313,10px 10px 0 #fff,10px 10px 0 1px #131313,24px 24px 0 #dcbc00}
-.page{padding:clamp(20px,2.6vw,34px) clamp(20px,3vw,44px);position:relative}
-.page.l{background:linear-gradient(90deg,#fff 78%,#e4e2d8)}.page.r{background:linear-gradient(270deg,#fff 78%,#e4e2d8)}
-.page small{display:block;font:14px/1.4 var(--sans);color:#5c5c5c;margin-bottom:18px}
-.ribbon{position:absolute;left:calc(50% - 11px);top:-1px;width:22px;height:calc(100% + 44px);background:linear-gradient(90deg,#a8002f,#d6003c 45%);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 14px),0 100%);z-index:1}
 #jp{writing-mode:vertical-rl;font:clamp(17px,1.55vw,20px)/1.9 var(--jp);height:clamp(300px,25.5vw,330px);margin:0 auto;max-width:none}
 #en{font:clamp(18px,1.65vw,22px)/1.62 var(--serif)}
 #jp span,#en span{border-radius:2px;transition:background .2s}
@@ -50,12 +34,6 @@ nav b{margin-right:auto;font-size:17px}nav a{text-decoration:none;padding:10px 0
 .player{display:grid;grid-template-columns:auto 1fr;gap:18px 28px;align-items:start;margin-top:66px}
 #play{background:var(--red);border-color:var(--red);color:#fff;font-size:18px;min-height:58px;padding:0 28px;min-width:172px;justify-content:center}
 .voices{display:flex;flex-wrap:wrap;gap:14px 34px}
-fieldset{border:0;margin:0;padding:0}legend{padding:0;font-size:15px;margin-bottom:8px}
-.opts{display:flex;flex-wrap:wrap;gap:8px}
-.opts label{position:relative;cursor:pointer}.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.opts span{display:block;padding:10px 15px;border:2px solid #131313;border-radius:4px;font-weight:600;font-size:16px;line-height:1.3}
-.opts input:checked+span{background:#131313;color:#fff}.opts input:focus-visible+span{outline:3px solid var(--red);outline-offset:3px}
-.fine{font-size:15px;color:var(--soft);margin-top:20px;max-width:88ch}
 
 .two{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,72px);align-items:center}
 .shot{width:100%;height:auto;display:block;border-radius:6px;border:1px solid var(--line)}
@@ -87,18 +65,15 @@ pre i{color:#ffdf1b;font-style:normal}
 .plain{padding-left:20px;margin:20px 0 0}.plain li{margin:8px 0}
 footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:28px 56px}footer ul{list-style:none;padding:0;margin:0}footer li a{display:inline-block;padding:7px 0}
 
-@media(max-width:860px){#jp{font-size:15px;line-height:1.7;height:310px}.head,.two,.jobs,footer .cols{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){#jp{font-size:15px;line-height:1.7;height:310px}.two,.jobs,footer .cols{grid-template-columns:minmax(0,1fr)}
 .list li{grid-template-columns:76px minmax(0,1fr)}.list .why,.list .act{grid-column:2;justify-self:start;text-align:left}.ask{grid-template-columns:minmax(0,1fr)}.ask button{justify-self:start}}
-@media(max-width:640px){nav b{width:100%}nav{gap:0 22px}.book{grid-template-columns:minmax(0,1fr)}
-.page.l{background:#fff;border-bottom:1px solid #cfccbd;padding-bottom:24px}.page.r{background:#fff}.ribbon{display:none}
-.player{grid-template-columns:minmax(0,1fr);margin-top:50px}#play{width:100%}.ab{grid-template-columns:minmax(0,1fr)}
-.book{margin-right:10px}}
+@media(max-width:640px){.player{grid-template-columns:minmax(0,1fr);margin-top:50px}#play{width:100%}.ab{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 </head>
-<body>
+<body class="site">
 <a class="skip" href="#main">Skip to the content</a>
-<header class="band yellow" id="top"><div class="in">
+<header class="band top yellow" id="top"><div class="in">
 <nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="app/">Open the app</a><a href="reader/">Reader</a><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">The kit</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
 <div class="head"><h1>Read the book nobody translated</h1>
 <p class="lead">Give it an ebook in any of 102 languages. It comes back in English, and then as an audiobook. It is free, open source, and runs in your own browser. Your book is not sent anywhere.</p></div>
@@ -121,7 +96,7 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 <div><dt>Read both side by side</dt><dd>The original on one page, the English on the other. The sentence being read lights up. <a href="reader/">Try the reader</a>, or open your own book in it.</dd></div>
 <div><dt>Stop whenever you like</dt><dd>Close the page or lose power, and it carries on from where it was.</dd></div>
 <div><dt>Keep your books to yourself</dt><dd>They stay in your browser. Only the models are downloaded, from Hugging Face, and only when you say so. There is no account and no fee per book.</dd></div></dl></div>
-<img class="shot" src="page.jpg" width="1000" height="1552" loading="lazy" alt="The app: choose a book, then set its title, author, language and format">
+<img class="shot" src="page.jpg" width="1600" height="1217" loading="lazy" alt="The app: an open book, with the title on the left page and a translated sample on the right">
 </div></section>
 
 <section class="band yellow" id="blind"><div class="in">

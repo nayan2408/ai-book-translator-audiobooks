@@ -66,7 +66,8 @@ translate and narrate at the same time.
 
 Both scripts leave `BOOK-en.reader.json` beside the book: both languages by sentence, and
 from `audiobook.py` the time of each. To read, the user starts either script without a book
-and picks it under "Read side by side", or opens that file and the audiobook on the website's
+and presses "Read" beside it under "Your books" (an
+English book needs no translation or audiobook: "Just read it"), or opens that file and the audiobook on the website's
 `reader/` page. If a book has none, run `translate.py` on it again (finished passages are kept).
 
 ## When something is wrong

@@ -66,10 +66,10 @@ python3 translate.py     # a book in another language -> English
 python3 audiobook.py     # an English book -> audiobook
 ```
 
-![The page for choosing a book and its details](website/page.jpg)
+![The app: an open book, with the title on the left page and a translated sample on the right](website/page.jpg)
 
-Each script opens the page in your browser: choose the book, fill in its details, try a
-sample, press the button. The result lands in `books/`. On [Linux](#linux) and
+Each script opens the page in your browser: add the book, try a
+sample, then make the whole one. Title, author, speed and format are under "Options". The result lands in `books/`. On [Linux](#linux) and
 [Windows](#windows) the setup differs a little.
 
 The same without the page:
@@ -145,9 +145,9 @@ says `python3`, write `.venv\Scripts\python`.
 
 ### Which translation model
 
-The first time you translate, the page asks which model you want. For each it shows the
-size, where it comes from and the folder it is saved in, and it offers only those that your
-computer can run. Nothing is downloaded before you choose. To remove one, delete its file.
+The first time you translate, the page suggests a model and says how big it is. "Details"
+shows where it comes from and the folder it is saved in, and "Options" the other models that
+your computer can run. Nothing is downloaded before you press a button. To remove one, delete its file.
 
 | Model | Download | Suggested for |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ It is [open source](https://github.com/rohitdavas/lull) too.
 
 ## Making an audiobook
 
-- `--sample` reads about a minute, to judge the voice.
+- `--sample` reads about a minute, to judge the voice. Like a translation sample, it opens in the reader. After a translation sample, "Hear this sample" in the page reads it aloud.
 - `--voice bm_george`, or a blend: `--voice "af_heart:0.7,bf_emma:0.3"`. The first
   letters are accent and gender: `af` American female, `bm` British male. To hear all
   54, run `.venv/bin/python -m kit.voices` and open `voices/index.html`.
@@ -201,9 +201,11 @@ The original is on one page and the translation on the other, sentence by senten
 an audiobook, the sentence being read lights up in both and the pages turn by themselves.
 Without one, swipe, use the arrow keys, or press the arrows.
 
-- **In the app:** press "Read side by side" when a book is done.
+- **In the app:** press "Read side by side" or "Read along" when a book is done.
 - **With the kit:** start either script without a book. Its page lists your books under
-  "Read side by side".
+  "Your books"; press "Read" beside one.
+- **A book already in English:** choose "Just read it" in the app. No audiobook is needed and
+  nothing is translated; the English runs across both pages. Make the audiobook too to hear it.
 - **On the [website](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/):**
   choose the two files yourself, on a phone too. They stay on your device: nothing is uploaded.
 

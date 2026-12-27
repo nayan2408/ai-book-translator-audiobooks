@@ -114,6 +114,20 @@ with tempfile.TemporaryDirectory() as d:
     R.last.asked = 0
     c = tr.translate_all(jobs, {}, "English", "1.8b")
     ok("junk in progress file", c == a and R.last.asked == 0)
+
+# fractions
+from kit.narrate import speakable
+
+for written, expected in {
+    "5½ miles": "5 and a half miles",
+    "2⅔ cups": "2 and two thirds cups",
+    "⅛ of it": "an eighth of it",
+    "½ a mile": "a half a mile",
+    "12¾ inches": "12 and three quarters inches",
+}.items():
+    spoken = speakable(written)
+    ok("fractions: " + written, spoken == expected, spoken)
+
 # part files
 from kit.narrate.audio import write_wav, is_whole
 
@@ -183,8 +197,6 @@ with tempfile.TemporaryDirectory() as d:
 
 
 # regnal numbers
-from kit.narrate import speakable
-
 for written, expected in {
     "Louis XIX": "Louis the Nineteenth",
     "John V. Lindsay": "John V. Lindsay",
@@ -197,6 +209,21 @@ for written, expected in {
 }.items():
     spoken = speakable(written)
     ok("regnal numbers: " + written, spoken == expected, spoken)
+
+# titles in front of names
+from kit.narrate import speakable
+
+for written, spoken in {
+    "Lt. Smith met Sgt. Troy.": "Lieutenant Smith met Sergeant Troy.",
+    "Capt. Ahab and Rev. Collins left.": "Captain Ahab and Reverend Collins left.",
+    "Mme. Defarge, Mlle. Manette, Messrs. Dodson and Fogg.": "Madame Defarge, Mademoiselle Manette, Messieurs Dodson and Fogg.",
+    "Lt. Col. Lee wrote to Gen. de Gaulle.": "Lieutenant Colonel Lee wrote to General de Gaulle.",
+    "They crossed the col. Snow fell on the next gen. Nobody saw it.": "They crossed the col. Snow fell on the next gen. Nobody saw it.",
+    "He heard the engine rev. Then it stopped.": "He heard the engine rev. Then it stopped.",
+}.items():
+    ok(f"title: {written[:24]!r}", speakable(written) == spoken, speakable(written))
+for verse in ("Rev. 21", "Gen. 3", "Col. 3"):
+    ok(f"not a title: {verse}", verse.split()[0] in speakable(verse + " was read aloud."), speakable(verse + " was read aloud."))
 
 # the reader: both languages by sentence, and when each is heard
 from kit import reader
@@ -519,6 +546,46 @@ second = read["chapters"][1]["blocks"][0]["s"][0]
 ok("page: the original is still beside the sentence that is read", second[0] == "Rozdział 2" and
    abs(second[2] - (len(frames[0]) + 33) * 1024 / 24000) < .02, read["chapters"][1])
 
+# a book already in English is read as it is, with no translation
+made = ask("read_as_is", {"book": "b.txt", "title": "Cats"})
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("page: an English book opens in the reader without translating", made.get("read") == "b.reader.json" and read and
+   read["title"] == "Cats" and read["audio"] is None and
+   all(not s[0] and len(s) == 2 for c in read["chapters"] for b in c["blocks"] for s in b["s"]), made)
+(browser.BOOKS / "c.txt").write_text("To jest dom, w którym nie ma nikogo, i tak się to skończyło. " * 40, encoding="utf-8")
+ok("page: only an English book is read as it is", "translate it first" in ask("read_as_is", {"book": "c.txt"}).get("error", ""))
+read["audio"], read["chapters"][0]["blocks"][0]["s"][0][1:] = "b.m4b", ["The cat. ", 1.5]
+(browser.BOOKS / "b.reader.json").write_text(json.dumps(read), encoding="utf-8")
+ask("read_as_is", {"book": "b.txt"})
+ok("page: reading again keeps the times of the voice", reader.load(browser.BOOKS / "b.reader.json")["audio"] == "b.m4b")
+ask("read_as_is", {"book": "a-en.epub"})
+ok("page: reading a translated book keeps its original", reader.load(browser.BOOKS / "a-en.reader.json")["chapters"][1]["blocks"][0]["s"][0][0] == "Rozdział 2")
+
+# a sample opens in the reader too, with only what the sample holds
+ask("plan_translation", {"book": "a.md", "title": "The Book", "sample": True})
+made = ask("finish_translation", [["# Chapter 1", ""], ["This is it. It has two.\n\nSecond.", ""]])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("sample: a translation opens in the reader", made.get("read") == "a-en-sample.reader.json" and read and
+   any(s[0] for c in read["chapters"] for b in c["blocks"] for s in b["s"]), made)
+sound = ask("plan_sound", {"book": "b.txt", "sample": True})
+part = {"sizes": [len(f) for f in frames[1]], "silence": False, "starts": [[0.0] for _ in sound["parts"][0]["items"]]}
+made = ask("finish_sound", "aac", [0x13, 0x08], 1024, 24000, 33, [part])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+said = [s for c in read["chapters"] for b in c["blocks"] for s in b["s"]] if read else []
+ok("sample: an audiobook opens in the reader, with its sound and no unread text", made.get("read") == "b-sample.reader.json"
+   and read["audio"] == "b-sample.m4b" and said and all(len(s) == 3 for s in said), (made, read))
+
+# a translation sample goes on to the voice
+ask("plan_translation", {"book": "a.md", "title": "The Book", "sample": True})
+ask("finish_translation", [["# Chapter 1", ""], ["This is it. It has two.\n\nSecond.", ""]])
+sound = ask("plan_sound", {"book": "a-en-sample.md", "sample": True})
+part = {"sizes": [len(f) for f in frames[1]], "silence": False, "starts": [[0.0] for _ in sound["parts"][0]["items"]]}
+made = ask("finish_sound", "aac", [0x13, 0x08], 1024, 24000, 33, [part])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("sample: heard after translating, under the same name, with both languages",
+   made.get("output") == "a-en-sample.m4b" and made.get("read") == "a-en-sample.reader.json" and read and
+   any(s[0] and len(s) == 3 for c in read["chapters"] for b in c["blocks"] for s in b["s"]), (made, read))
+
 # Word files where pandoc cannot run
 import pypandoc
 (D / "w.md").write_text("---\ntitle: The Lamp\nauthor: Ann Ray\n---\n\n# One\n\nIt *rained*.\n\n- a thing\n\n"
@@ -552,6 +619,21 @@ SAMPLES = {
 }
 for name, text in SAMPLES.items():
     ok(f"old encoding: {name}", ebook._decode((text * 6).encode(name.split()[1])) == text * 6)
+
+# the links of the website's pages, on the kit's own server
+import http.client, threading
+from kit import web
+
+with web.Server(("127.0.0.1", 0), web.Handler) as server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    for path, wanted in (("/reader/", (200, None)), ("/app/", (302, "/"))):
+        asked = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        asked.request("GET", path)
+        reply = asked.getresponse()
+        got = (reply.status, reply.getheader("Location"))
+        ok(f"kit serves {path}", got == wanted, got)
+        asked.close()
+    server.shutdown()
 
 print(f"\n{len(failed)} failed" if failed else "\nall passed")
 sys.exit(bool(failed))

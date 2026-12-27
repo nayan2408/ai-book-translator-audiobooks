@@ -59,6 +59,11 @@ def details(name: str) -> dict:
     return steps.details(BOOKS / name)
 
 
+def read_as_is(asked: dict) -> dict:
+    title, author = (asked.get("title") or "").strip(), (asked.get("author") or "").strip()
+    return {"read": steps.read_as_is(BOOKS / asked["book"], title, author).name}
+
+
 # --- translating -----------------------------------------------------------------
 
 def plan_translation(asked: dict) -> dict:
@@ -99,8 +104,8 @@ def answer(text: str, finished: bool) -> dict:
 def finish_translation(results: list[list[str]]) -> dict:
     output = _now["output"]
     _, beside = steps.save_translation(output, _now["plan"], results, _now["to"], _now["title"],
-                                       _now["author"], _now["sample"])
-    return {"output": output.name, "read": beside.name if beside else "", "checks": steps.doubts(results),
+                                       _now["author"])
+    return {"output": output.name, "read": beside.name, "checks": steps.doubts(results),
             "text": "\n\n".join(text.lstrip("# ") for text, _ in results) if _now["sample"] else ""}
 
 
@@ -117,6 +122,7 @@ def plan_sound(asked: dict) -> dict:
     whole = Document(document.everything)
     if sample:
         document = first_words(document, 150)
+        whole = Document(document.chapters)  # The reader shows what the sample holds.
     voice = asked.get("voice") or DEFAULT_VOICE
     settings = Settings(voice=voice, language=english_for(voice), speed=float(asked.get("speed") or 1),
                         max_tokens=AT_A_TIME, workers=1)
@@ -129,7 +135,7 @@ def plan_sound(asked: dict) -> dict:
     _now.clear()
     _now.update(book=book, whole=whole, prepared=prepared, parts=parts, title=title, sample=sample, path=path,
                 author=(asked.get("author") or "").strip() or book.author or "",
-                output=BOOKS / f"{path.stem}{'-sample' if sample else ''}.m4b")
+                output=BOOKS / f"{steps.sound_name(path, sample)}.m4b")
     return {"rate": SAMPLE_RATE, "gap": settings.pauses.chapter,
             "parts": [{"key": part.path.stem, "title": part.title, "chapter": part.chapter, "size": part.size,
                        "items": part.items} for part in parts]}
@@ -152,10 +158,8 @@ def finish_sound(codec: str, config: list[int], frame: int, rate: int, gap: int,
     head = m4b.before_the_sound(codec, bytes(config), rate, frame, [n for part in parts for n in part["sizes"]],
                                 title, author, [(c.title, c.start) for c in chapters], _now["book"].cover)
     output.write_bytes(head)
-    beside = ""
-    if not _now["sample"]:
-        made = reader.with_sound(_now["whole"], spoken, reader.load(reader.beside(_now["path"])))
-        beside = reader.save(reader.beside(output), made, title, author, "en", output.name).name
+    made = reader.with_sound(_now["whole"], spoken, reader.load(reader.beside(_now["path"])))
+    beside = reader.save(reader.beside(output), made, title, author, "en", output.name).name
     return {"output": output.name, "read": beside, "seconds": chapters[-1].end, "chapters": len(chapters)}
 
 

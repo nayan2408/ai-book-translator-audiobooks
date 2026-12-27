@@ -13,23 +13,25 @@ html,body{height:100%}
 body{line-height:1.45;overflow:hidden;overscroll-behavior:none}
 button,select,.btn{padding:0 14px}
 
-#open{height:100%;overflow:auto;padding:clamp(20px,5vw,64px) max(5vw,16px)}
-#open>div{max-width:1000px;margin:auto}
-h1{font-size:clamp(34px,5vw,56px);margin:28px 0 14px;max-width:16ch}
-#open p{font-size:18px;max-width:62ch;margin:0 0 14px}
-#drop{display:block;padding:clamp(24px,5vw,52px);margin:28px 0 18px;cursor:pointer;font-size:18px;position:relative}
-#drop b{font-size:24px;display:block;margin-bottom:6px;letter-spacing:-.01em}#drop.over{background:var(--lit)}
-#drop input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}#drop:focus-within{outline:3px solid var(--red);outline-offset:3px}
-#say{font-weight:600}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-ol{padding-left:22px;max-width:62ch}li{margin:6px 0}
-
+#open{height:100%;overflow:auto;display:flex;flex-direction:column}
+#open>.top{flex-shrink:0}
+.in{width:100%}
+.book{margin-bottom:44px}
+.book>.page{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;min-height:320px;text-align:center}
+.first{font:clamp(20px,2.1vw,27px)/1.75 var(--serif);color:var(--soft)}.first span{display:block}.first [lang=ja]{font-family:var(--jp)}
+.soft{color:var(--soft);font-size:15px;max-width:40ch;overflow-wrap:anywhere}
+.btn.big{font-size:19px;min-height:58px;padding:0 28px}
+#drop{cursor:pointer}#drop:hover .btn{text-decoration:underline}#drop.over>.page{background:var(--lit)}
+#drop input{position:absolute;opacity:0;width:1px;height:1px}#drop:focus-within{outline:3px solid var(--black);outline-offset:6px}
+#say{font-weight:600}#say:not(:empty){margin-bottom:14px}.row{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+#how h2{font-size:28px;margin-bottom:14px}#how p{margin-top:14px}ol{padding-left:22px;max-width:70ch;margin:0}li{margin:6px 0}
 #app{height:100%;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:10px max(3vw,12px) max(12px,env(safe-area-inset-bottom));gap:12px;max-width:1500px;margin:auto}
-header{display:flex;gap:10px;align-items:center}
+#app>header{display:flex;gap:10px;align-items:center}
 #title{font-weight:700;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px}
 #chapter{max-width:min(34vw,320px)}
 #spread{display:grid;grid-template-columns:1fr 1fr;position:relative;perspective:2400px;touch-action:pan-y;margin:0 12px 14px 0;border-radius:5px;background:var(--paper);box-shadow:0 0 0 1px var(--edge),5px 5px 0 var(--paper),5px 5px 0 1px var(--edge),10px 10px 0 var(--paper),10px 10px 0 1px var(--edge),22px 22px 0 var(--under)}
-.page{background:linear-gradient(90deg,var(--paper) 80%,var(--shade));color:var(--text);padding:clamp(18px,3.2vw,48px);overflow:hidden;height:100%;border-radius:5px 0 0 5px}
-.page.r{background:linear-gradient(270deg,var(--paper) 80%,var(--shade));border-radius:0 5px 5px 0}
+:where(#app) .page{background:linear-gradient(90deg,var(--paper) 80%,var(--shade));color:var(--text);padding:clamp(18px,3.2vw,48px);overflow:hidden;height:100%;border-radius:5px 0 0 5px}
+:where(#app) .page.r{background:linear-gradient(270deg,var(--paper) 80%,var(--shade));border-radius:0 5px 5px 0}
 .text{height:100%;overflow:hidden;font:var(--size)/1.6 var(--serif)}
 .text.tall{overflow:auto}
 .text p,.text h2{margin:0;text-indent:1.4em;overflow-wrap:anywhere}.text p.go,.text h2+p,.text .quote,.text .list_item{text-indent:0}
@@ -51,10 +53,11 @@ footer{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 .size{padding:0 12px}
 .one .ribbon.solo{display:none}
 
+@media(max-width:640px){#drop>.l{display:none}#drop>.page{min-height:260px}}
 @media(max-width:720px){#app{gap:8px;padding-inline:12px}
-header{flex-wrap:wrap;gap:8px}#title{display:none}#mode{margin-left:auto}#chapter{flex:1 0 100%;order:1;max-width:none}
+#app>header{flex-wrap:wrap;gap:8px}#title{display:none}#mode{margin-left:auto}#chapter{flex:1 0 100%;order:1;max-width:none}
 #spread{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.one #spread{grid-template-rows:minmax(0,1fr)}
-.page,.page.r{background:var(--paper);padding:16px 18px;border-radius:5px}.page.l{border-bottom:1px solid var(--edge)}.one .page.l{border:0}
+:where(#app) .page,:where(#app) .page.r{background:var(--paper);padding:16px 18px;border-radius:5px}.page.l{border-bottom:1px solid var(--edge)}.one .page.l{border:0}
 .ribbon{display:none}.sound{display:contents}#speed{order:1}#where{order:1;margin:0 auto;white-space:normal;text-align:center;flex:1}footer>.row{order:1}#note{order:2}
 #seek{flex-basis:90px}footer{gap:8px}button,select{padding:0 11px}}
 @keyframes from-right{from{transform:translateX(40px);opacity:.2}}@keyframes from-left{from{transform:translateX(-40px);opacity:.2}}
@@ -63,17 +66,22 @@ header{flex-wrap:wrap;gap:8px}#title{display:none}#mode{margin-left:auto}#chapte
 </style>
 </head>
 <body>
-<main id="open"><div>
-<a href="../" id="home">AI Book Translator & Audiobooks</a>
-<h1>Read it in both languages</h1>
-<p>The original on one page, the translation on the other. With an audiobook, each sentence lights up as it is read. Without one, turn the pages yourself.</p>
-<label id="drop" class="card raised"><b>Choose your book’s files</b>The file ending in <code>.reader.json</code>, and the audiobook if you made one. Pick both together, or drop them here.<input type="file" id="files" multiple accept=".json,application/json,audio/*,.m4b,.m4a,.mp3"></label>
+<main id="open" class="site">
+<div class="band top yellow"><div class="in">
+<header><nav aria-label="Main"><b><a href="../" id="home">AI Book Translator &amp; Audiobooks</a></b><a href="../app/">Open the app</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav></header>
+<div class="head"><h1>Read it in both languages</h1>
+<p class="lead">The original on one page, the translation on the other. With an audiobook, each sentence lights up as it is read. A book already in English spreads across both pages.</p></div>
 <p id="say" role="status"></p>
-<div class="row" id="try"><button type="button" id="demo">Try it with a chapter of Kokoro</button><span>Japanese and English, with sound. Translated by the smallest model and not corrected, so expect mistakes.</span></div>
-<div id="how"><h2 style="margin:36px 0 6px;font-size:22px">Where the files come from</h2>
+<label id="drop" class="book">
+<div class="page l" aria-hidden="true"><div class="first"><span lang="ja">第一章</span><span lang="pl">Rozdział pierwszy</span><span lang="ar">الفصل الأول</span><span>Chapter one</span></div></div><i class="ribbon"></i>
+<div class="page r"><input type="file" id="files" multiple accept=".json,application/json,audio/*,.m4b,.m4a,.mp3"><span class="btn red big">Choose your book’s files</span><span>or drop them here</span><span class="soft">The file ending in <code>.reader.json</code>, and the audiobook if you made one. Pick both together.</span></div>
+</label>
+<div class="row" id="try"><button type="button" id="demo">Try it with a chapter of Kokoro</button><span>Japanese and English, with sound. A small model’s translation, not corrected, so expect mistakes.</span></div>
+</div></div>
+<div class="band" id="how"><div class="in"><h2>Where the files come from</h2>
 <ol><li><a href="../app/">Translate a book in your browser</a>, or with <a href="../#start">the kit</a> on your computer. Either leaves a file ending in <code>.reader.json</code>.</li><li>If you like, make the audiobook too. That adds the time of every sentence.</li><li>Open them here. A book made in this browser opens from the page that made it.</li></ol>
-<p>Nothing is uploaded. The files are read by your browser and stay on your device.</p></div>
-</div></main>
+<p>Nothing is uploaded. The files are read by your browser and stay on your device.</p></div></div>
+</main>
 
 <div id="app" hidden>
 <header><button type="button" id="close" aria-label="Close this book">Close</button><div id="title"></div>
@@ -237,7 +245,7 @@ async function choose(files){
 }
 $('#files').onchange=$('#addfile').onchange=e=>{choose(e.target.files);e.target.value=''};
 for(const t of['dragover','dragleave','drop'])addEventListener(t,e=>{e.preventDefault();$('#drop').classList.toggle('over',t=='dragover');if(t=='drop')choose(e.dataTransfer.files)});
-$('#close').onclick=()=>{audio.pause();if(asked.has('here'))return location.href='../app/';if(local&&asked.has('book'))return location.href='/';app.hidden=true;$('#open').hidden=false;document.title='Side-by-side reader'};
+$('#close').onclick=()=>{audio.pause();if(window.opener)window.close();if(asked.has('here'))return location.href='../app/';if(local&&asked.has('book'))return location.href='/';app.hidden=true;$('#open').hidden=false;document.title='Side-by-side reader'};
 
 async function fetched(folder,name){
  say('Opening the book…');
