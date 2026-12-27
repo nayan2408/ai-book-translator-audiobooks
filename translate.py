@@ -77,9 +77,8 @@ def main() -> int:
     results = translate_all(plan.jobs, names, to, model)
 
     title, beside = save_translation(output, plan, results, to, args.title or args.book.stem.replace("_", " "),
-                                     args.author, args.sample)
-    if beside:
-        print(f"to read both side by side: {beside}")
+                                     args.author)
+    print(f"to read both side by side: {beside}")
     checks = doubts(results)
     for line in checks:
         print(f"CHECK: {line}")

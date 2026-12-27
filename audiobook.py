@@ -34,6 +34,7 @@ from kit.narrate.models import ensure_models
 from kit.narrate.pipeline import times_of
 from kit.narration import (DEFAULT_VOICE, WORDS_PER_MINUTE, add_cover, chapters_of, clock, english_for,
                            first_words, work_folder)
+from kit.steps import sound_name
 
 FORMATS = ("m4b", "mp3", "flac", "wav")
 
@@ -118,9 +119,10 @@ def main() -> int:
             raise ValueError(f"--chapters {args.chapters} matches nothing; see --list")
     if args.sample:
         document = first_words(document, 150)
+        whole = Document(document.chapters)  # The reader shows what the sample holds.
 
     output = args.output or args.book.with_name(
-        args.book.stem + ("-sample.mp3" if args.sample else ".m4b"))
+        sound_name(args.book, args.sample) + (".mp3" if args.sample else ".m4b"))
     fmt = output.suffix.lstrip(".").lower()
     if fmt not in FORMATS:
         parser.error(f"output must end in one of: {' '.join('.' + f for f in FORMATS)}")
@@ -182,10 +184,8 @@ def main() -> int:
     for part in result.parts:
         part.unlink(missing_ok=True)
         times_of(part).unlink(missing_ok=True)
-    if not args.sample:
-        chapters = reader.with_sound(whole, result.spoken, reader.load(reader.beside(args.book)))
-        print("to read along: "
-              f"{reader.save(reader.beside(output), chapters, title, author, 'en', output.name)}")
+    chapters = reader.with_sound(whole, result.spoken, reader.load(reader.beside(args.book)))
+    print(f"to read along: {reader.save(reader.beside(output), chapters, title, author, 'en', output.name)}")
     for text in result.lost:
         print(f"CHECK: could not be read aloud: {text[:90]}")
     print(f"\n{output}  {clock(result.duration)}, {len(result.chapters)} chapters, "

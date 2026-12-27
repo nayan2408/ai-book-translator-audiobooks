@@ -64,7 +64,8 @@ def books() -> list[str]:
 def readable() -> list[dict]:
     """Books that open in the reader, the newest first."""
     files = sorted(BOOKS.glob("*" + reader.ENDING), key=lambda f: f.stat().st_mtime, reverse=True)
-    return [{"file": f.name, "name": f.name.removesuffix(reader.ENDING)} for f in files if not f.name.startswith(".")]
+    return [{"file": f.name, "name": f.name.removesuffix(reader.ENDING)} for f in files
+            if not f.name.startswith(".") and not f.name.endswith("-sample" + reader.ENDING)]  # Offered with its sample.
 
 
 def save_upload(name: str, source, length: int) -> str:
@@ -245,7 +246,7 @@ def start(asked: dict) -> None:
                 command += ["--names", str(file)]
         elif kind == "audiobook":
             fmt = asked.get("format") if asked.get("format") in ("m4b", "mp3") else "m4b"
-            output = BOOKS / f"{stem}{'-sample.mp3' if sample else '.' + fmt}"
+            output = BOOKS / f"{steps.sound_name(book, sample)}.{'mp3' if sample else fmt}"
             command = ["audiobook.py", str(book), f"--voice={asked.get('voice') or DEFAULT_VOICE}",
                        "--speed", str(float(asked.get("speed") or 1))]
         else:
@@ -350,6 +351,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             page = (WEBSITE / "app" / "index.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
+        elif path in ("/app", "/app/"):  # The website's address for this page.
+            self._send(302, b"", "text/plain", Location="/")
         elif path == "/api/state":
             self._json({"kit": str(ROOT), "books": books(), "readable": readable(), "languages": list(LANGUAGES), "voices": voice_list(),
                         "model": chosen(), "models": choices(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})

@@ -27,6 +27,11 @@ class Plan:
     title_too: bool
 
 
+def sound_name(book: Path, sample: bool) -> str:
+    """The audiobook's name without its ending. A translation's sample is one already."""
+    return f"{book.stem.removesuffix('-sample')}-sample" if sample else book.stem
+
+
 def plan_translation(book: ebook.Book, to: str, sample: bool = False, title: str | None = None) -> Plan:
     body = re.sub(r"\A---\n.*?\n(?:---|\.\.\.)\n", "", book.markdown, flags=re.DOTALL)
     if to == "English" and is_english(body):
@@ -57,7 +62,7 @@ def _write_docx(output: Path, text: str) -> None:
 
 
 def save_translation(output: Path, plan: Plan, results: list[list[str]], to: str, title: str,
-                     author: str | None, sample: bool = False) -> tuple[str, Path | None]:
+                     author: str | None) -> tuple[str, Path]:
     """Write the book, and beside it the file for the reader. ``title`` is for a book
     whose own was not translated. Returns the title used and the reader's file."""
     if plan.title_too:
@@ -77,8 +82,6 @@ def save_translation(output: Path, plan: Plan, results: list[list[str]], to: str
         else:
             part.write_text(text, encoding="utf-8")
     part.replace(output)
-    if sample:
-        return title, None
     chapters = reader.from_translation(plan.groups, [result for result, _ in results])
     return title, reader.save(reader.beside(output), chapters, title, author, LANGUAGES[to])
 

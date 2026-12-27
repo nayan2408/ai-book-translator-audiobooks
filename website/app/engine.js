@@ -366,7 +366,7 @@ async function state() {
   const files = await store.files(), kept = await voiceKept();
   return {
     books: files.filter(f => library.formats.some(e => f.name.toLowerCase().endsWith(e)) && !/-sample\.\w+$/.test(f.name)).map(f => f.name),
-    readable: files.filter(f => f.name.endsWith('.reader.json')).map(f => ({ file: f.name, name: f.name.replace('.reader.json', '') })),
+    readable: files.filter(f => f.name.endsWith('.reader.json') && !f.name.endsWith('-sample.reader.json')).map(f => ({ file: f.name, name: f.name.replace('.reader.json', '') })),
     languages: library.languages, voices: library.voices, formats: library.formats,
     models: await models(), model: await translatorKept() >= library.translator.size ? library.translator.name : '',
     voice: { size: voiceKind.size, page: library.voice, here: Boolean(kept), kept: LOADS, program: PROGRAMS, program_from: 'this site',

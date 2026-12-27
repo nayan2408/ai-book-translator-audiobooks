@@ -272,6 +272,10 @@ function show() {
   $('options').hidden = !asking || foreign;
   $('title-label').textContent = text.title;
 
+  // A translation's sample is only ever heard as a sample; the other button leads back to its book.
+  const taste = kind === 'audiobook' && book?.book.endsWith('-sample.md');
+  const whole = taste && state.books.find(name => book.book.startsWith(stem(name) + '-'));
+
   // Right page: what to do with it
   $('ask').hidden = !asking;
   $('instead').hidden = $('switch').hidden = !foreign && !already;
@@ -283,13 +287,15 @@ function show() {
   $('who').hidden ||= foreign;
   $('into').hidden ||= !asking;
   $('actions').hidden = foreign || already || cannot || kind === 'read';
-  const [first, second] = sampled() ? [$('go'), $('sample')] : [$('sample'), $('go')];
+  const [first, second] = sampled() && !taste ? [$('go'), $('sample')] : [$('sample'), $('go')];
   first.classList.add('red'); second.classList.remove('red');
   if ($('actions').firstElementChild !== first) $('actions').prepend(first);
-  $('sample').textContent = sampled() ? 'Another sample' : 'Try a sample first';
-  $('go').textContent = text.go;
+  $('sample').textContent = sampled() ? 'Another sample' : taste ? 'Hear the sample' : 'Try a sample first';
+  $('go').textContent = taste ? 'Back to the whole book' : text.go;
+  $('go').hidden = taste && !whole;
+  $('go').onclick = () => { if (!taste) return start(false); choose('translate'); open(whole); };
   const rate = state?.rates?.[kind];
-  $('takes').hidden = !rate || !book || $('actions').hidden;
+  $('takes').hidden = !rate || !book || $('actions').hidden || taste;
   if (rate && book) $('takes').textContent = `The whole book takes ${about(book.size / rate / 60)} on this computer.`;
   $('slow').textContent = state?.voice?.about ?? '';
   $('slow').hidden = kind !== 'audiobook' || foreign || !$('slow').textContent;
@@ -456,6 +462,14 @@ async function drawJob() {
     const download = async (textContent, name, className) => el('a', { className, textContent, download: name, href: await engine.address(name) });
     if (job.text) parts.push(el('div', { className: 'text', tabIndex: 0, textContent: job.text }));
     if (kind === 'audiobook') parts.push(el('audio', { controls: true, preload: 'metadata', src: address }));
+    // The whole reader for a sample too, in a tab of its own: the choices made here stay.
+    if (sample && job.read) parts.push(el('a', { className: 'btn big', target: '_blank', rel: 'opener', href: engine.reader(job.read),
+      textContent: kind === 'translate' ? 'Read the sample side by side' : 'Read along with the sample' }));
+    // What was just translated, straight on to the voice.
+    if (sample && kind === 'translate' && job.output.endsWith('-en-sample.md')) parts.push(button('Hear this sample', async () => {
+      const made = job.output;
+      await leave(); choose('audiobook'); open(made);
+    }, 'big'));
     if (!sample) {
       const next = el('div', { className: 'row' });
       if (job.read) next.append(readButton(job.read, kind === 'translate' ? 'Read side by side' : 'Read along', ''));
@@ -502,7 +516,6 @@ for (const type of ['dragover', 'dragleave', 'drop']) document.addEventListener(
   if (type === 'drop') upload(e.dataTransfer.files[0]);
 });
 form.onsubmit = e => { e.preventDefault(); if (!$('actions').hidden) start(true); };
-$('go').onclick = () => start(false);
 $('read').onclick = read;
 $('switch').onclick = () => choose(kind === 'translate' ? 'audiobook' : 'translate');
 $('other').onclick = () => { book = null; leave(); };

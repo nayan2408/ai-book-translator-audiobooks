@@ -517,6 +517,31 @@ ok("page: reading again keeps the times of the voice", reader.load(browser.BOOKS
 ask("read_as_is", {"book": "a-en.epub"})
 ok("page: reading a translated book keeps its original", reader.load(browser.BOOKS / "a-en.reader.json")["chapters"][1]["blocks"][0]["s"][0][0] == "Rozdział 2")
 
+# a sample opens in the reader too, with only what the sample holds
+ask("plan_translation", {"book": "a.md", "title": "The Book", "sample": True})
+made = ask("finish_translation", [["# Chapter 1", ""], ["This is it. It has two.\n\nSecond.", ""]])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("sample: a translation opens in the reader", made.get("read") == "a-en-sample.reader.json" and read and
+   any(s[0] for c in read["chapters"] for b in c["blocks"] for s in b["s"]), made)
+sound = ask("plan_sound", {"book": "b.txt", "sample": True})
+part = {"sizes": [len(f) for f in frames[1]], "silence": False, "starts": [[0.0] for _ in sound["parts"][0]["items"]]}
+made = ask("finish_sound", "aac", [0x13, 0x08], 1024, 24000, 33, [part])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+said = [s for c in read["chapters"] for b in c["blocks"] for s in b["s"]] if read else []
+ok("sample: an audiobook opens in the reader, with its sound and no unread text", made.get("read") == "b-sample.reader.json"
+   and read["audio"] == "b-sample.m4b" and said and all(len(s) == 3 for s in said), (made, read))
+
+# a translation sample goes on to the voice
+ask("plan_translation", {"book": "a.md", "title": "The Book", "sample": True})
+ask("finish_translation", [["# Chapter 1", ""], ["This is it. It has two.\n\nSecond.", ""]])
+sound = ask("plan_sound", {"book": "a-en-sample.md", "sample": True})
+part = {"sizes": [len(f) for f in frames[1]], "silence": False, "starts": [[0.0] for _ in sound["parts"][0]["items"]]}
+made = ask("finish_sound", "aac", [0x13, 0x08], 1024, 24000, 33, [part])
+read = reader.load(browser.BOOKS / made.get("read", "nothing"))
+ok("sample: heard after translating, under the same name, with both languages",
+   made.get("output") == "a-en-sample.m4b" and made.get("read") == "a-en-sample.reader.json" and read and
+   any(s[0] and len(s) == 3 for c in read["chapters"] for b in c["blocks"] for s in b["s"]), (made, read))
+
 # Word files where pandoc cannot run
 import pypandoc
 (D / "w.md").write_text("---\ntitle: The Lamp\nauthor: Ann Ray\n---\n\n# One\n\nIt *rained*.\n\n- a thing\n\n"
@@ -550,6 +575,21 @@ SAMPLES = {
 }
 for name, text in SAMPLES.items():
     ok(f"old encoding: {name}", ebook._decode((text * 6).encode(name.split()[1])) == text * 6)
+
+# the links of the website's pages, on the kit's own server
+import http.client, threading
+from kit import web
+
+with web.Server(("127.0.0.1", 0), web.Handler) as server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    for path, wanted in (("/reader/", (200, None)), ("/app/", (302, "/"))):
+        asked = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        asked.request("GET", path)
+        reply = asked.getresponse()
+        got = (reply.status, reply.getheader("Location"))
+        ok(f"kit serves {path}", got == wanted, got)
+        asked.close()
+    server.shutdown()
 
 print(f"\n{len(failed)} failed" if failed else "\nall passed")
 sys.exit(bool(failed))

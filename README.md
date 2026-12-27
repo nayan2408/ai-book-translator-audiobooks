@@ -182,7 +182,7 @@ It is [open source](https://github.com/rohitdavas/lull) too.
 
 ## Making an audiobook
 
-- `--sample` reads about a minute, to judge the voice.
+- `--sample` reads about a minute, to judge the voice. Like a translation sample, it opens in the reader. After a translation sample, "Hear this sample" in the page reads it aloud.
 - `--voice bm_george`, or a blend: `--voice "af_heart:0.7,bf_emma:0.3"`. The first
   letters are accent and gender: `af` American female, `bm` British male. To hear all
   54, run `.venv/bin/python -m kit.voices` and open `voices/index.html`.
