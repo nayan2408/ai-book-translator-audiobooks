@@ -133,8 +133,9 @@ def choices() -> list[dict]:
             why = f"needs about {NEEDS[name] * 1.5:.0f} GB of memory; this computer has {memory:.0f} GB"
         if not why and not here and free < left + program * 3 + 5e8:  # The program is unpacked too.
             why = f"needs {(left + program * 3 + 5e8) / 1e9:.1f} GB of free disk; there is {free / 1e9:.1f} GB"
-        found.append({"name": name, "about": ABOUT[name], "size": SIZES[name], "here": here, "why_not": why,
-                      "program": program, "file": str(file), "sha256": sha256,
+        found.append({"name": name, "label": name.upper(), "about": ABOUT[name], "size": SIZES[name], "here": here, "why_not": why,
+                      "program": program, "program_from": "github.com/ggml-org/llama.cpp",
+                      "kept": f"Saved as {file}. To remove it, delete that file.", "file": str(file), "sha256": sha256,
                       "page": address.split("/resolve/")[0], "suggested": name == best_model()})
     return found
 

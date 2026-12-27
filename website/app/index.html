@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Book Translator &amp; Audiobooks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffdf1b'/%3E%3Cpath d='M16 9C12 6 8 6 4 7v17c4-1 8-1 12 2 4-3 8-3 12-2V7c-4-1-8-1-12 2z' fill='%23fff' stroke='%23131313' stroke-width='2'/%3E%3Cpath d='M16 9v17' stroke='%23d6003c' stroke-width='2.5'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/theme.css">
+<meta name="description" content="Translate an ebook, make it an audiobook and read both languages side by side. The models run in your own browser. Your book is not sent anywhere.">
+<link rel="stylesheet" href="../theme.css">
 <style>
 main { max-width: 760px; margin: 0 auto; padding: 18px 26px 80px 16px; }
 header { font-weight: 700; font-size: 17px; margin-bottom: 26px; }
+header a:not([href]) { text-decoration: none; }
 h1 { font-size: clamp(34px, 6vw, 48px); }
 #intro { font-size: 18px; color: var(--ink); margin: 8px 0 24px; }
 h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 14px; }
@@ -39,6 +41,7 @@ label > span, .label { display: block; font-size: 15px; font-weight: 600; margin
 .message .row { margin-top: 10px; }
 details { margin-top: 18px; }
 summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+ol, .keeps { font-size: 15px; }
 ol { margin: 8px 0 0; padding-left: 28px; font-size: 15px; max-height: 260px; overflow: auto; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 260px; overflow: auto; margin: 8px 0 0; }
 progress { width: 100%; height: 14px; margin: 12px 0 4px; }
@@ -55,13 +58,15 @@ legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
 .model.no { cursor: default; color: var(--soft); }
 .model > span { margin: 0; font-size: 16px; font-weight: 600; }
 .model .soft { grid-column: 2 / -1; font-weight: 400; font-size: 15px; }
-#download { margin-top: 14px; overflow-wrap: anywhere; font-size: 15px; }
+.download { margin-top: 14px; overflow-wrap: anywhere; font-size: 15px; }
+.keeps { list-style: none; margin: 14px 0 0; padding: 0; max-height: none; overflow: visible; }
+.keeps li { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .actions button { width: 100%; } }
 </style>
 </head>
 <body>
 <main>
-<header>AI Book Translator &amp; Audiobooks</header>
+<header><a href="../" id="home">AI Book Translator &amp; Audiobooks</a></header>
 <div class="tabs" role="tablist">
   <button role="tab" id="tab-translate" data-kind="translate">Translate a book</button>
   <button role="tab" id="tab-audiobook" data-kind="audiobook">Make an audiobook</button>
@@ -77,6 +82,7 @@ legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
     <b>Choose a file</b> or drop it here
     <span class="soft" style="display:block;font-weight:400">EPUB, PDF, Kindle, Word, HTML, text</span>
   </label>
+  <p class="soft" id="private" style="margin-top:12px" hidden>Your book stays in this browser. It is not sent anywhere.</p>
   <div id="earlier">
     <label class="or"><span>Or one already here</span>
     <select id="book"><option value="">Choose…</option></select></label>
@@ -110,9 +116,11 @@ legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
   <details data-for="translate" id="model-box"><summary id="model-summary"></summary>
     <fieldset><legend class="soft" style="margin:10px 0">Heavier models translate better and need a stronger computer.</legend>
     <div id="models"></div></fieldset>
-    <div class="message" id="download" hidden></div>
+    <div class="message download" id="download" hidden></div>
   </details>
+  <div class="message download" id="voice-download" data-for="audiobook" hidden></div>
   <details id="chapters-box"><summary id="chapters-summary"></summary><ol id="chapters"></ol><p class="soft" id="skipped"></p></details>
+  <p class="soft" id="speed-here" style="margin-top:18px" hidden></p>
   <div class="row actions">
     <button class="red" id="go"></button>
     <button type="button" id="sample">Try a sample first</button>
@@ -130,13 +138,20 @@ legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
   <div id="running">
     <progress id="bar"></progress>
     <div class="row" style="justify-content:space-between"><p class="soft" id="note" role="status"></p><button type="button" id="stop">Stop</button></div>
+    <p class="soft" id="stay" hidden>Keep this page open and in view: browsers slow down or stop hidden ones. If it closes, open it again and carry on.</p>
   </div>
   <div id="result"></div>
-  <details><summary>What it printed</summary><pre id="log"></pre></details>
+  <details id="log-box"><summary>What it printed</summary><pre id="log"></pre></details>
+</section>
+
+<section class="card raised" id="kept" aria-labelledby="h-kept" hidden>
+  <h2 id="h-kept">Kept in this browser</h2>
+  <p class="soft">Only for this site, on this computer. Your browser may clear it, so download what you want to keep.</p>
+  <ul class="keeps" id="keeps"></ul>
 </section>
 </main>
 
-<script>
+<script type="module">
 const $ = id => document.getElementById(id), form = $('form');
 const TEXT = {
   translate: { heading: 'Translate a book', intro: 'Any of 102 languages. The book’s own language is detected.',
@@ -147,16 +162,24 @@ const TEXT = {
 let kind = location.hash === '#audiobook' ? 'audiobook' : 'translate';
 let state = null, book = null, job = null, timer = null, player = new Audio(), loading = 0;
 
-async function call(path, body) {
-  const options = body === undefined ? {} :
-    { method: 'POST', headers: { 'X-Kit': '1' }, body: body instanceof Blob ? body : JSON.stringify(body) };
-  let reply;
-  try { reply = await fetch(path, options); }
-  catch { throw new Error('The program behind this page is not running. Start it again in the terminal.'); }
-  const data = await reply.json();
-  if (!reply.ok) throw new Error(data.error);
-  return data;
-}
+// The kit's own server, when it is the one that sent this page. Otherwise the browser does the work.
+const server = {
+  async call(path, body) {
+    const options = body === undefined ? {} :
+      { method: 'POST', headers: { 'X-Kit': '1' }, body: body instanceof Blob ? body : JSON.stringify(body) };
+    let reply;
+    try { reply = await fetch(path, options); }
+    catch { throw new Error('The program behind this page is not running. Start it again in the terminal.'); }
+    const data = await reply.json();
+    if (!reply.ok) throw new Error(data.error);
+    return data;
+  },
+  address: name => '/files/' + encodeURIComponent(name),
+  reader: file => '../reader/?book=' + encodeURIComponent(file),
+};
+let engine = server;
+const call = (path, body) => engine.call(path, body);
+const inBrowser = () => engine !== server;
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -187,17 +210,13 @@ function show() {
   $('sample').textContent = 'Try a sample first';
   $('title-label').textContent = text.title;
   $('go').textContent = text.go;
-  drawModels();
+  if (state) drawModels();
   history.replaceState(null, '', '#' + kind);
-  const busy = job?.state === 'running';
-  $('go').disabled = $('sample').disabled = busy;
   if (!book) { form.hidden = true; return; }
 
   const wrongForAudio = kind === 'audiobook' && book.english === false;
   const nothingToDo = kind === 'translate' && book.english === true && $('to').value === 'English';
   form.hidden = wrongForAudio;
-  $('go').disabled ||= nothingToDo;
-  $('sample').disabled ||= nothingToDo;
   form.title.value = kind === 'translate' ? '' : book.title;
   form.title.placeholder = kind === 'translate' ? `Translated for you: ${book.title}` : '';
   form.author.value = book.author;
@@ -212,6 +231,7 @@ function show() {
     (kind === 'audiobook' ? `, about ${time(book.minutes / form.speed.value)} of audio` : '');
   $('chapters').replaceChildren(...book.chapters.map(c => el('li', { textContent: c[0] })));
   $('skipped').textContent = kind === 'audiobook' && book.skipped.length ? `Not read aloud: ${book.skipped.join(', ')}` : '';
+  allow();
 }
 
 const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
@@ -222,25 +242,48 @@ function drawModels() {
     ?? state.models.find(m => m.suggested && !m.why_not) ?? state.models.find(m => !m.why_not);
   $('models').replaceChildren(...state.models.map(m => el('label', { className: 'model' + (m.why_not ? ' no' : '') },
     el('input', { type: 'radio', name: 'model', value: m.name, checked: m === kept, disabled: Boolean(m.why_not), onchange: modelChosen }),
-    el('span', { textContent: m.name.toUpperCase() + (m.suggested && !m.why_not ? ', suggested' : '') }),
-    el('span', { textContent: m.here ? 'Downloaded' : size(m.size) }),
-    el('span', { className: 'soft', textContent: m.why_not ? `Not on this computer: ${m.why_not}` : m.about }))));
+    el('span', { textContent: m.label + (m.suggested && !m.why_not && state.models.length > 2 ? ', suggested' : '') }),
+    el('span', { textContent: m.here ? 'Downloaded' : m.size ? size(m.size) : '' }),
+    el('span', { className: 'soft' }, m.why_not ? `Not ${inBrowser() ? 'in this browser' : 'on this computer'}: ${m.why_not}` : m.about,
+      ...(m.link ? ['. ', el('a', { href: m.link, textContent: 'Get the kit' })] : [])))));
   if (!state.model) $('model-box').open = true;
   modelChosen();
 }
 function modelChosen() {
   const model = chosenModel(), get = model && !model.here;
-  $('model-summary').textContent = model ? `Translation model: ${model.name.toUpperCase()}${get ? ', to download' : ''}` : 'No translation model runs on this computer';
-  $('download').hidden = !get;
-  if (get) $('download').replaceChildren(
-    el('p', {}, `Downloads ${size(model.size)} once, from `, el('a', { href: model.page, target: '_blank', rel: 'noopener', textContent: model.page.replace('https://', '') }), '.'),
-    ...(model.program ? [el('p', { textContent: `The program that runs it comes too: ${size(model.program)}, from github.com/ggml-org/llama.cpp.` })] : []),
-    el('p', { textContent: `Saved as ${model.file}. To remove it, delete that file.` }),
-    el('p', { textContent: 'Your book is not sent anywhere.' }));
-  if (kind !== 'translate') return;
-  $('go').textContent = get ? 'Download and translate the book' : TEXT.translate.go;
-  $('sample').textContent = get ? 'Download and try a sample' : 'Try a sample first';
+  $('model-summary').textContent = model ? `Translation model: ${model.label}${get ? ', to download' : ''}` : `No translation model runs ${inBrowser() ? 'in this browser' : 'on this computer'}`;
+  tell($('download'), get && model);
+  tell($('voice-download'), state.voice && !state.voice.here && kind === 'audiobook' && state.voice);
+  if (state.voice?.about && kind === 'audiobook') { $('voice-download').hidden = false; $('voice-download').append(el('p', { textContent: state.voice.about })); }
+  const load = kind === 'translate' ? get : state.voice && !state.voice.here, what = kind === 'translate' ? 'translate the book' : 'make the audiobook';
+  $('go').textContent = load ? `Download and ${what}` : TEXT[kind].go;
+  $('sample').textContent = load ? 'Download and try a sample' : 'Try a sample first';
+  allow();
 }
+// What is about to be downloaded: how big, from where, to where, and how to get rid of it.
+function tell(box, model) {
+  box.hidden = !model;
+  box.replaceChildren(...(model ? [
+    el('p', {}, `Downloads ${size(model.size)} once, from `, el('a', { href: model.page, target: '_blank', rel: 'noopener', textContent: model.page.replace('https://', '') }), '.'),
+    ...(model.program ? [el('p', { textContent: `The program that runs it comes too: ${size(model.program)}, from ${model.program_from}.` })] : []),
+    el('p', { textContent: model.kept }), el('p', { textContent: 'Your book is not sent anywhere.' })] : []));
+}
+function allow() {
+  const nothing = !book || job?.state === 'running' || (kind === 'translate' && (!chosenModel() || (book.english === true && $('to').value === 'English')));
+  $('go').disabled = $('sample').disabled = nothing;
+  const rate = state.rates?.[kind];
+  $('speed-here').hidden = !rate || !book;
+  if (rate && book) $('speed-here').textContent = `At the speed measured in this browser, the whole book takes about ${time(book.size / rate / 60)}.`;
+}
+function drawKept() {
+  $('kept').hidden = !state.kept?.length;
+  $('keeps').replaceChildren(...(state.kept ?? []).map(k => el('li', {}, el('span', { textContent: k.name }), el('span', { textContent: size(k.size) }),
+    el('button', { type: 'button', textContent: 'Delete', ariaLabel: `Delete ${k.name}`, onclick: async e => {
+      if (e.target.textContent === 'Delete') { e.target.textContent = 'Sure?'; setTimeout(() => { e.target.textContent = 'Delete'; }, 4000); return; }
+      try { take(await call('/api/delete', { what: k.what, name: k.name })); if (book?.book === k.name) { book = null; show(); } } catch (error) { message(error.message, true); scrollTo({ top: 0, behavior: 'smooth' }); }
+    } }))));
+}
+function take(now) { state = now; drawModels(); listBooks(); drawKept(); }
 
 function choose(next) { kind = next; show(); }
 
@@ -254,7 +297,7 @@ function listBooks() {
 }
 
 const readButton = (file, text) => el('button', { type: 'button', textContent: text,
-  onclick: () => { location.href = '/reader?book=' + encodeURIComponent(file); } });
+  onclick: () => { location.href = engine.reader(file); } });
 
 async function open(name) {
   const mine = ++loading;
@@ -276,8 +319,7 @@ async function upload(file) {
   try {
     const saved = await call('/api/upload?name=' + encodeURIComponent(file.name), file);
     if (mine !== loading) return;
-    if (!state.books.includes(saved.book)) state.books.unshift(saved.book);
-    listBooks();
+    take(await call('/api/state'));
     await open(saved.book);
   } catch (error) { message(error.message, true); }
   $('file').value = '';
@@ -296,16 +338,19 @@ async function start(sample, again) {
 }
 
 let drawn = '';
-function drawJob() {
+async function drawJob() {
   $('job').hidden = !job;
   if (!job) return;
   const what = job.kind === 'translate' ? (job.sample ? 'Sample translation' : 'Translation') : (job.sample ? 'Voice sample' : 'Audiobook');
   $('job-title').textContent = `${what}: ${job.book}`;
   $('running').hidden = job.state !== 'running';
-  if (job.total) { $('bar').max = job.total; $('bar').value = job.done; } else $('bar').removeAttribute('value');
+  if (job.share !== undefined) { $('bar').max = 1; $('bar').value = job.share; }
+  else if (job.total) { $('bar').max = job.total; $('bar').value = job.done; } else $('bar').removeAttribute('value');
   $('note').textContent = [job.total ? `${job.done} of ${job.total} ${job.kind === 'translate' ? 'passages' : 'parts'}` : '', job.note]
     .filter(Boolean).join(' · ');
   $('log').textContent = job.log.join('\n');
+  $('log-box').hidden = !job.log.length;
+  $('stay').hidden = !inBrowser();
   if (drawn === job.state) return;  // Leave a playing result alone.
   drawn = job.state;
   const result = $('result');
@@ -317,35 +362,30 @@ function drawJob() {
     el('button', { type: 'button', className: 'red', textContent: 'Carry on', onclick: () => start(false, true) }),
     el('button', { type: 'button', textContent: 'Forget it', onclick: async () => { job = await call('/api/forget', {}); follow(); } })));
   if (job.state !== 'done') return;
-  const address = '/files/' + encodeURIComponent(job.output);
+  const address = job.address ?? engine.address(job.output);
   result.append(el('p', { className: 'file', textContent: job.output }));
-  if (!job.text) result.append(el('p', { className: 'soft', textContent: `Saved in ${job.folder}` }));
+  if (!job.text) result.append(el('p', { className: 'soft', textContent: job.folder ? `Saved in ${job.folder}` : 'Kept in this browser. Download it to have it for good.' }));
   if (job.text) result.append(el('div', { className: 'text', textContent: job.text }));
   if (job.checks.length) result.append(el('details', {},
     el('summary', { textContent: `${job.checks.length} passage${job.checks.length === 1 ? '' : 's'} worth checking` }),
     el('ol', {}, ...job.checks.map(c => el('li', { textContent: c })))));
   if (job.kind === 'audiobook') result.append(el('audio', { controls: true, preload: 'metadata', src: address }));
   const buttons = el('div', { className: 'row actions' });
-  if (!job.sample) buttons.append(el('button', { type: 'button', textContent: 'Download',
-    onclick: () => { location.href = address + '?download'; } }));
+  const download = async (text, name) => el('a', { className: 'btn', textContent: text, download: name, href: await engine.address(name) });
+  if (!job.sample) buttons.append(await download('Download', job.output));
   if (job.kind === 'translate' && !job.sample && job.output.endsWith('-en.epub')) buttons.prepend(el('button', {
     type: 'button', className: 'red', textContent: 'Make the audiobook',
     onclick: async () => { choose('audiobook'); await open(job.output); scrollTo({ top: 0, behavior: 'smooth' }); } }));
   if (job.read && !job.sample) buttons.append(readButton(job.read, job.kind === 'translate' ? 'Read side by side' : 'Read along'));
+  if (job.read && inBrowser()) buttons.append(await download('Download the reader’s file', job.read));
   if (buttons.children.length) result.append(buttons);
 }
 
 async function follow() {
   clearTimeout(timer);
   drawJob();
-  const busy = job?.state === 'running';
-  $('go').disabled = $('sample').disabled = busy || (kind === 'translate' && book?.english === true && form.to.value === 'English');
-  if (!busy) {
-    const now = await call('/api/state');
-    [state.books, state.readable, state.models, state.model] = [now.books, now.readable, now.models, now.model];
-    drawModels();
-    return listBooks();
-  }
+  allow();
+  if (job?.state !== 'running') return take(await call('/api/state'));
   timer = setTimeout(async () => {
     try { job = await call('/api/job'); follow(); }
     catch (error) { $('note').textContent = error.message; timer = setTimeout(follow, 5000); }
@@ -379,8 +419,12 @@ player.onplay = () => $('hear').textContent = 'Pause';
 player.onpause = player.onended = () => $('hear').textContent = 'Listen';
 
 (async () => {
-  try { state = await call('/api/state'); }
-  catch (error) { return message(error.message, true); }
+  if (['localhost', '127.0.0.1'].includes(location.hostname)) try { state = await call('/api/state'); } catch { /* Not the kit. */ }
+  if (!state) try { engine = await import('./engine.js'); state = await call('/api/state'); }
+  catch (error) { console.error(error); return message('This page could not start. It needs a current browser, and does not work in some private windows.', true); }
+  $('private').hidden = !inBrowser();
+  if (!inBrowser()) $('home').removeAttribute('href');
+  for (const kind in state.saves) for (const option of [...form[`format-${kind}`].options]) if (!state.saves[kind].includes(option.value)) option.remove();
   $('file').accept = state.formats.join(',');
   $('to').append(...['English', ...state.languages.filter(l => l !== 'English')].map(l => el('option', { value: l, textContent: l })));
   const options = list => list.map(v => el('option', { value: v.id, textContent: v.label }));
@@ -388,7 +432,7 @@ player.onpause = player.onended = () => $('hear').textContent = 'Listen';
     el('optgroup', { label: 'All others' }, ...options(state.voices.filter(v => !v.suggested))));
   $('voice').onchange();
   job = state.job;
-  listBooks(); show(); 
+  listBooks(); show(); drawKept();
   if (job) follow();
 })();
 </script>

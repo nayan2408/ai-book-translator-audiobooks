@@ -47,6 +47,13 @@ def library() -> dict:
             "heavier": [name for name in MODELS if name != "1.8b"]}
 
 
+def safe_name(name: str) -> str:
+    name = steps.safe_name(name)
+    if Path(name).suffix.lower() not in READS:
+        raise ebook.EbookError(f"The kit on your own computer reads this kind of file, but this page cannot. It reads {' '.join(READS)}")
+    return name
+
+
 def details(name: str) -> dict:
     return steps.details(BOOKS / name)
 

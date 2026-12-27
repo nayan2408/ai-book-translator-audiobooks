@@ -348,12 +348,12 @@ class Handler(BaseHTTPRequestHandler):
         ask = {key: values[0] for key, values in parse_qs(url.query).items()}
         path = unquote(url.path)
         if path == "/":
-            page = Path(__file__).with_name("page.html").read_bytes()
+            page = (WEBSITE / "app" / "index.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
         elif path == "/api/state":
             self._json({"kit": str(ROOT), "books": books(), "readable": readable(), "languages": list(LANGUAGES), "voices": voice_list(),
                         "model": chosen(), "models": choices(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})
-        elif path == "/reader":
+        elif path in ("/reader", "/reader/"):
             self._send(200, (WEBSITE / "reader" / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/theme.css":
             self._send(200, (WEBSITE / "theme.css").read_bytes(), "text/css; charset=utf-8")
