@@ -181,6 +181,20 @@ with tempfile.TemporaryDirectory() as d:
         ok("full disk noticed first", "disk space" in str(e), e)
     pl.shutil.disk_usage = real
 
+
+# regnal numbers
+from kit.narrate import speakable
+
+for written, expected in {
+    "Louis XIX": "Louis the Nineteenth",
+    "Pope Leo XIII": "Pope Leo the Thirteenth",
+    "Pope John XXIII": "Pope John the Twenty-third",
+    "with Henry I went": "with Henry I went",
+    "John Paul II": "John Paul the Second",
+}.items():
+    spoken = speakable(written)
+    ok("regnal numbers: " + written, spoken == expected, spoken)
+
 # the reader: both languages by sentence, and when each is heard
 from kit import reader
 from kit.narrate.pipeline import times_of
