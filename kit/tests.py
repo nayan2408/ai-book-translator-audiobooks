@@ -114,6 +114,20 @@ with tempfile.TemporaryDirectory() as d:
     R.last.asked = 0
     c = tr.translate_all(jobs, {}, "English", "1.8b")
     ok("junk in progress file", c == a and R.last.asked == 0)
+
+# fractions
+from kit.narrate import speakable
+
+for written, expected in {
+    "5½ miles": "5 and a half miles",
+    "2⅔ cups": "2 and two thirds cups",
+    "⅛ of it": "an eighth of it",
+    "½ a mile": "a half a mile",
+    "12¾ inches": "12 and three quarters inches",
+}.items():
+    spoken = speakable(written)
+    ok("fractions: " + written, spoken == expected, spoken)
+
 # part files
 from kit.narrate.audio import write_wav, is_whole
 
@@ -180,6 +194,21 @@ with tempfile.TemporaryDirectory() as d:
     except Exception as e:
         ok("full disk noticed first", "disk space" in str(e), e)
     pl.shutil.disk_usage = real
+
+# titles in front of names
+from kit.narrate import speakable
+
+for written, spoken in {
+    "Lt. Smith met Sgt. Troy.": "Lieutenant Smith met Sergeant Troy.",
+    "Capt. Ahab and Rev. Collins left.": "Captain Ahab and Reverend Collins left.",
+    "Mme. Defarge, Mlle. Manette, Messrs. Dodson and Fogg.": "Madame Defarge, Mademoiselle Manette, Messieurs Dodson and Fogg.",
+    "Lt. Col. Lee wrote to Gen. de Gaulle.": "Lieutenant Colonel Lee wrote to General de Gaulle.",
+    "They crossed the col. Snow fell on the next gen. Nobody saw it.": "They crossed the col. Snow fell on the next gen. Nobody saw it.",
+    "He heard the engine rev. Then it stopped.": "He heard the engine rev. Then it stopped.",
+}.items():
+    ok(f"title: {written[:24]!r}", speakable(written) == spoken, speakable(written))
+for verse in ("Rev. 21", "Gen. 3", "Col. 3"):
+    ok(f"not a title: {verse}", verse.split()[0] in speakable(verse + " was read aloud."), speakable(verse + " was read aloud."))
 
 # the reader: both languages by sentence, and when each is heard
 from kit import reader
