@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **It works in the browser, with nothing to install.** The website has the app: add a book,
+  translate it, make the audiobook, read it side by side. The models are downloaded into your
+  browser when you say so, and your book is not sent anywhere. Close the tab and it carries on
+  later. Tried only in Chrome on an 8 GB Apple-silicon Mac, with a book of two short chapters.
+  Not tried: Safari, Firefox, Windows, a whole novel.
+- The kit and the website now have the same page.
 - A reader with the original and the translation side by side. The sentence being read
   aloud lights up in both, and pages turn with the voice or by swiping. It opens from the
   kit's page and works on the website with your own files. Tried in one browser (Chromium),

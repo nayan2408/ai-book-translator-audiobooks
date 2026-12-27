@@ -3,14 +3,16 @@
 [![tests](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml/badge.svg)](https://github.com/rohitdavas/ai-book-translator-audiobooks/actions/workflows/tests.yml)
 
 **Read and listen to books that were never translated.** Give it an ebook in any of 102
-languages: it comes back in English, and then as an audiobook. It all runs on your own
-computer, with open models: no account, no fee per book, and the kit never uploads your books.
+languages: it comes back in English, and then as an audiobook. It runs in your browser or
+with the kit on your own computer, using open models: no account, no fee per book, and your
+books are never uploaded.
 
 [![The reader: Japanese on the left page, English on the right, the sentence being read lit in both](docs/reader.jpg)](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/)
 
-**[Try the reader in your browser](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/)** ·
+**[Start here: open the app](https://rohitdavas.github.io/ai-book-translator-audiobooks/app/)** ·
+**[See the reader](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/)** ·
 **[Hear the voices](https://rohitdavas.github.io/ai-book-translator-audiobooks/)** ·
-**[Set it up](#quick-start)**
+**[Set up the kit](#the-kit)**
 
 **This project is AI first.** It was written with an AI coding agent, and is made to be
 used and extended through one: open the folder in your agent and say what you want.
@@ -21,7 +23,7 @@ used and extended through one: open the folder in your agent and say what you wa
 | `translate.py` | an ebook in any of 102 languages | the same book in English, as an EPUB |
 | `audiobook.py` | an ebook in English | an audiobook (`.m4b`) with chapters and cover |
 
-**Contents:** [Quick start](#quick-start) · [Is it for you?](#is-it-for-you) ·
+**Contents:** [In your browser](#in-your-browser) · [The kit](#the-kit) · [Is it for you?](#is-it-for-you) ·
 [Setup](#setup) · [Translating](#translating) · [Making an audiobook](#making-an-audiobook) ·
 [Reading side by side](#reading-both-side-by-side) ·
 [What to expect](#what-to-expect) · [How it works](#how-it-works) ·
@@ -29,9 +31,26 @@ used and extended through one: open the folder in your agent and say what you wa
 [Sources and further reading](#sources-and-further-reading) ·
 [Contributing](#contributing) · [Licence](#licence)
 
-## Quick start
+## In your browser
 
-On a Mac with Apple silicon, with Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`):
+[Open the app](https://rohitdavas.github.io/ai-book-translator-audiobooks/app/): add an ebook, translate it, make the audiobook, read it side by
+side. Nothing to install.
+
+- **You need** a computer with 8 GB of memory and a graphics chip that a current Chrome or
+  Edge can use (WebGPU). The page says so if yours will not do. Phones can only use the reader.
+- **It downloads** the translation model (1.3 GB) and the voice (326 MB), each once and only when you press the button. They come from Hugging Face
+  and stay in your browser until you delete them, at the bottom of the page.
+- **Your books stay in your browser** too. Download what you want to keep.
+- **You can close the tab.** Open the page again and press "Carry on". The tab has to stay
+  open for the work to go on.
+- **It reads** EPUB, Kindle, PDF, Word, HTML, Markdown and text.
+
+It has the smallest translation model and 28 English voices. For the heavier models, more
+formats and an even volume, use the kit. Its books open in the same reader.
+
+## The kit
+
+The same page, run by programs on your own computer. On a Mac with Apple silicon, with Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`):
 
 ```bash
 git clone https://github.com/rohitdavas/ai-book-translator-audiobooks.git
@@ -43,7 +62,7 @@ python3 audiobook.py     # an English book -> audiobook
 
 ![The page for choosing a book and its details](docs/page.jpg)
 
-Each script opens a page in your browser: choose the book, fill in its details, try a
+Each script opens the page in your browser: choose the book, fill in its details, try a
 sample, press the button. The result lands in `books/`. On [Linux](#linux) and
 [Windows](#windows) the setup differs a little.
 
@@ -73,10 +92,11 @@ python3 audiobook.py book-en.epub    # -> book-en.m4b
 - Books with DRM (most Kindle and many shop purchases) and scanned pages cannot be read.
 - Audiobooks are in English only.
 
-**How far it has been tested.** On an Apple-silicon Mac, with short books: 13 file
+**How far it has been tested.** The kit, on an Apple-silicon Mac with short books: 13 file
 formats, killed and resumed at every stage. On Ubuntu 22.04 with an NVIDIA card, the setup
 and the smallest model. **Not yet tested:** the Windows setup, the 30B model, and a
-full-length novel from start to finish. Reports of any of these, good or bad, are very welcome.
+full-length novel from start to finish. The app in the browser has been tried only in Chrome
+on an 8 GB Apple-silicon Mac, with a book of two short chapters. Reports of any of these, good or bad, are very welcome.
 
 ## Setup
 
@@ -169,7 +189,8 @@ The original is on one page and the translation on the other, sentence by senten
 an audiobook, the sentence being read lights up in both and the pages turn by themselves.
 Without one, swipe, use the arrow keys, or press the arrows.
 
-- **On your computer:** start either script without a book. Its page lists your books under
+- **In the app:** press "Read side by side" when a book is done.
+- **With the kit:** start either script without a book. Its page lists your books under
   "Read side by side".
 - **On the [website](https://rohitdavas.github.io/ai-book-translator-audiobooks/reader/):**
   choose the two files yourself, on a phone too. They stay on your device: nothing is uploaded.
@@ -196,6 +217,10 @@ pauses, so now and then the light is a sentence off.
 - **One book at a time.** A second one is refused until the first is done.
 - **Sleep.** The computer is kept awake, but closing a laptop's lid still pauses it.
 
+In the browser it is slower. On the same laptop, a page or so of translation takes about 25
+seconds, which makes a novel some hours of work, and reading aloud runs somewhat faster than
+listening. The page works out the time left on your own computer.
+
 ## How it works
 
 ```
@@ -212,6 +237,11 @@ English ebook ─► text with chapters ─► speakable text ─► Kokoro ─�
    they are said, then Kokoro reads them in parts of about three minutes.
 4. **Joining**: ffmpeg evens out the volume and adds chapters, title and cover.
 
+The app runs steps 1 to 3 with the same Python files, by
+[Pyodide](https://pyodide.org), and the models with [wllama](https://github.com/ngxson/wllama)
+and [kokoro-js](https://github.com/hexgrad/kokoro/tree/main/kokoro.js). The browser encodes
+the sound, and `kit/m4b.py` joins it without evening out the volume.
+
 ```
 translate.py    ebook -> translated ebook
 audiobook.py    English ebook -> audiobook
@@ -222,7 +252,7 @@ books/          your books, and what is made from them (never committed)
 kit/            how it works inside; nothing here needs running by hand
 AGENTS.md       instructions for AI coding agents
 docs/           how to extend it
-website/        the project's website, and the reader (used by the kit too)
+website/        the project's website, the app and the reader (used by the kit too)
 ```
 
 ## AI first
@@ -244,7 +274,7 @@ For example, tell your agent:
 > Read AGENTS.md. Make an audiobook from books/my-book.epub. Show me the chapters first,
 > then a sample in two voices, and wait for me to choose.
 
-The kit's own models run on your computer. Your coding agent is a separate thing: most send
+The models run on your computer. Your coding agent is a separate thing: most send
 what they read to their provider, so keep that in mind with a private book.
 
 ## Sources and further reading

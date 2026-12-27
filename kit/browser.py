@@ -33,6 +33,7 @@ TRANSLATOR = {"name": "1.8b", "label": "1.8B", "size": 1_348_432_160, "page": TE
               "about": "Light and quick. Understandable, with some mistakes"}
 VOICE = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX"
 RECORDED = {"af_heart", "af_bella", "bf_emma", "bm_george"}  # In website/audio.
+AT_A_TIME = 280  # Sounds. Longer pieces take a graphics chip that is not strong much more memory and time.
 PER_LETTER = 1.15  # Sounds the voice model counts for each letter; the page halves what is still too long.
 
 _now: dict = {}
@@ -117,7 +118,8 @@ def plan_sound(asked: dict) -> dict:
     if sample:
         document = first_words(document, 150)
     voice = asked.get("voice") or DEFAULT_VOICE
-    settings = Settings(voice=voice, language=english_for(voice), speed=float(asked.get("speed") or 1), workers=1)
+    settings = Settings(voice=voice, language=english_for(voice), speed=float(asked.get("speed") or 1),
+                        max_tokens=AT_A_TIME, workers=1)
     lexicon = build_lexicon((), include_default=True)
     prepared = [prepare_chapter(c, settings, lexicon, measure=lambda t: int(len(t) * PER_LETTER)) for c in document]
     prepared = [p for p in prepared if not p.is_empty]

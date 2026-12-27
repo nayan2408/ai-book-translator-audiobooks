@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI Book Translator & Audiobooks</title>
-<meta name="description" content="Free and open source. Turn an ebook in any of 102 languages into English, then into an audiobook, on your own computer. Hear the open voices and help test the next one.">
+<meta name="description" content="Free and open source. Turn an ebook in any of 102 languages into English, then into an audiobook, in your own browser. Nothing to install, and your book is not sent anywhere.">
 <link rel="canonical" href="https://rohitdavas.github.io/ai-book-translator-audiobooks/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Read the book nobody translated">
-<meta property="og:description" content="Any of 102 languages into English, then read aloud. Open models, on your own computer. Come and hear the voices.">
+<meta property="og:description" content="Any of 102 languages into English, then read aloud. Open models that run in your own browser. Nothing to install.">
 <meta property="og:url" content="https://rohitdavas.github.io/ai-book-translator-audiobooks/">
 <meta property="og:image" content="https://rohitdavas.github.io/ai-book-translator-audiobooks/card.png">
 <meta property="og:image:width" content="1200">
@@ -35,6 +35,7 @@ nav b{margin-right:auto;font-size:17px}nav a{text-decoration:none;padding:10px 0
 #top{padding-top:14px;padding-bottom:clamp(36px,4vw,60px)}
 .head{display:grid;grid-template-columns:1.15fr 1fr;gap:20px 56px;align-items:end;margin:clamp(24px,3.4vw,48px) 0 clamp(24px,3vw,40px)}
 .head .lead{margin:0}
+.start{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin:0 0 clamp(28px,3vw,44px);max-width:none}.start .btn{font-size:19px;min-height:58px;padding:0 28px}
 
 .book{display:grid;grid-template-columns:1fr 1fr;position:relative;color:#1b1b1b;filter:none;background:#fff;border-radius:5px;box-shadow:0 0 0 1px #131313,5px 5px 0 #f2efe2,5px 5px 0 1px #131313,10px 10px 0 #fff,10px 10px 0 1px #131313,24px 24px 0 #dcbc00}
 .page{padding:clamp(20px,2.6vw,34px) clamp(20px,3vw,44px);position:relative}
@@ -98,9 +99,10 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="band yellow" id="top"><div class="in">
-<nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="reader/">Reader</a><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">Get it</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
+<nav aria-label="Main"><b>AI Book Translator & Audiobooks</b><a href="app/">Open the app</a><a href="reader/">Reader</a><a href="#voices">Voices</a><a href="#help">Help out</a><a href="#start">The kit</a><a href="https://github.com/rohitdavas/ai-book-translator-audiobooks">GitHub</a></nav>
 <div class="head"><h1>Read the book nobody translated</h1>
-<p class="lead">Give it an ebook in any of 102 languages. It comes back in English, and then as an audiobook. It is free, open source, and runs on your own computer.</p></div>
+<p class="lead">Give it an ebook in any of 102 languages. It comes back in English, and then as an audiobook. It is free, open source, and runs in your own browser. Your book is not sent anywhere.</p></div>
+<p class="start"><a class="btn red" href="app/">Start here: add a book</a><span>Nothing to install. Needs a computer with 8 GB of memory and a current Chrome or Edge.</span></p>
 
 <div class="book"><div class="page l"><small>Natsume Sōseki, <i>Kokoro</i>, 1914</small><p id="jp" lang="ja"></p></div><i class="ribbon"></i><div class="page r"><small>The kit’s translation, unedited</small><p id="en"></p></div></div>
 
@@ -113,12 +115,12 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 <main id="main">
 <section class="band"><div class="in two">
 <div><h2>Two jobs, one simple page</h2>
-<dl><div><dt>Translate a book</dt><dd>EPUB, Kindle, Word, PDF, HTML or text goes in. An English EPUB comes out.</dd></div>
-<div><dt>Make an audiobook</dt><dd>Choose from 54 voices. You get one file with chapters and a cover.</dd></div>
+<dl><div><dt>Translate a book</dt><dd>EPUB, Kindle, Word, PDF, HTML or text goes in. An English EPUB comes out. <a href="app/">Open the app</a>.</dd></div>
+<div><dt>Make an audiobook</dt><dd>Choose from 28 English voices. You get one file with chapters and a cover.</dd></div>
 <div><dt>Read both side by side</dt><dd>The original on one page, the English on the other. The sentence being read lights up. <a href="reader/">Try the reader</a>, or open your own book in it.</dd></div>
-<div><dt>Stop whenever you like</dt><dd>Close it or lose power, and it carries on from where it was.</dd></div>
-<div><dt>Keep your books to yourself</dt><dd>The kit never uploads them. There is no account and no fee per book.</dd></div></dl></div>
-<img class="shot" src="page.jpg" width="1000" height="1150" loading="lazy" alt="The kit’s page: choose a book, then set its title, author, language and format">
+<div><dt>Stop whenever you like</dt><dd>Close the page or lose power, and it carries on from where it was.</dd></div>
+<div><dt>Keep your books to yourself</dt><dd>They stay in your browser. Only the models are downloaded, from Hugging Face, and only when you say so. There is no account and no fee per book.</dd></div></dl></div>
+<img class="shot" src="page.jpg" width="1000" height="1150" loading="lazy" alt="The app: choose a book, then set its title, author, language and format">
 </div></section>
 
 <section class="band yellow" id="blind"><div class="in">
@@ -144,9 +146,10 @@ footer{font-size:16px}footer .cols{display:grid;grid-template-columns:1.6fr 1fr 
 </div></section>
 
 <section class="band" id="start"><div class="in two">
-<div><h2>Start with a sample page</h2>
-<p class="lead">On a Mac with Apple silicon, with Python 3.10 to 3.13 and ffmpeg. Setup downloads about 350 MB, and the first translation asks which model to download, from 1.9 GB.</p>
-<ul class="plain"><li><b>Linux:</b> the same commands. It picks a heavier model if you have an NVIDIA card.</li><li><b>Windows:</b> double-click <code>setup.bat</code>. Nobody has reported trying it yet, so you could be the first.</li></ul>
+<div><h2>A stronger computer? Get the kit</h2>
+<p class="lead">The <a href="app/">app</a> has the smallest translation model. The kit is the same page with heavier models that translate better, 54 voices and an even volume. Its books open in the same reader.</p>
+<p>On a Mac with Apple silicon, with Python 3.10 to 3.13 and ffmpeg. Setup downloads about 350 MB, and the first translation asks which model to download, from 1.9 GB.</p>
+<ul class="plain"><li><b>Linux:</b> the same commands. With an NVIDIA card it can run the heavier models.</li><li><b>Windows:</b> double-click <code>setup.bat</code>. Nobody has reported trying it yet, so you could be the first.</li></ul>
 <p class="fine">What to expect: a machine’s translation, good for reading a book you otherwise could not. One steady narrator, in English only. No books with DRM. We have not yet run a full-length novel from start to finish.</p></div>
 <div class="cmd"><pre id="cmds" tabindex="0">git clone https://github.com/rohitdavas/ai-book-translator-audiobooks.git
 cd ai-book-translator-audiobooks

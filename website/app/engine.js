@@ -1,17 +1,29 @@
 // The engine for a browser on its own. It answers the same calls as the kit's server
 // (kit/web.py), so the page does not know which of the two it is talking to.
 import * as store from './store.js';
+import { encoding } from './sound.js';
 
 const here = name => new URL(name, import.meta.url);
 const GITHUB = 'https://github.com/rohitdavas/ai-book-translator-audiobooks';
-const VOICES = {  // The graphics chip needs the full voice; the processor does better with the small one.
-  chip: { device: 'webgpu', dtype: 'fp32', size: 325_532_232 },
-  processor: { device: 'wasm', dtype: 'q8', size: 92_361_116 },
+// The first visit loads twice, the second time able to use several cores (see isolate.js).
+if (crossOriginIsolated) sessionStorage.removeItem('again');
+else if (navigator.serviceWorker && !sessionStorage.getItem('again')) try {
+  sessionStorage.setItem('again', 'yes');
+  await navigator.serviceWorker.register(here('../isolate.js'));
+  await navigator.serviceWorker.ready;
+  location.reload(); await new Promise(() => {});
+} catch { /* On one core, then. */ }
+
+const VOICES = {
+  chip: { device: 'webgpu', dtype: 'fp32', size: 325_532_232 },  // Takes about 3 GB of memory.
+  cores: { device: 'wasm', dtype: 'fp32', size: 325_532_232 },  // About 1 GB.
+  core: { device: 'wasm', dtype: 'q8', size: 92_361_116 },
 };
+const FRESH = 8;  // Passages before the translation model is started again: it keeps about 50 MB from each.
 const PROGRAMS = 21e6;  // What this site itself sends to run them, compressed.
 const library = await (await fetch(here('library.json'))).json();
 const adapter = await navigator.gpu?.requestAdapter().catch(() => null) ?? null;
-const voiceKind = adapter && !adapter.info?.isFallbackAdapter ? VOICES.chip : VOICES.processor;
+const voiceKind = adapter && !adapter.info?.isFallbackAdapter && navigator.deviceMemory > 8 ? VOICES.chip : crossOriginIsolated ? VOICES.cores : VOICES.core;
 const phone = navigator.userAgentData?.mobile || /iPhone|iPad|Android/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 const gb = n => n < 1e9 ? `${Math.round(n / 1e6)} MB` : `${(n / 1e9).toFixed(1)} GB`;
@@ -126,7 +138,7 @@ async function translator(note) {
   wllama = new Wllama({ default: here('../lib/wllama/wllama.wasm').href }, { suppressNativeLog: true, logger: quiet, allowOffline: true });
   const mine = wllama;
   try {
-    await mine.loadModelFromUrl(library.translator.address, { n_ctx: 4096, n_parallel: 1, n_ubatch: 256, progressCallback: ({ loaded, total }) =>
+    await mine.loadModelFromUrl(library.translator.address, { n_ctx: 4096, n_threads: 1, n_parallel: 1, n_ubatch: 256, progressCallback: ({ loaded, total }) =>
       note(loaded < total ? `Downloading the translation model: ${gb(loaded)} of ${gb(total)}` : 'Loading the translation model', loaded < total ? loaded / total : undefined) });
   } catch (error) {
     await mine.exit().catch(() => {});
@@ -225,8 +237,8 @@ async function translate(mine, asked) {
   for (const { key } of passages) results.push(await store.get('passages', key));
   mine.total = passages.length; mine.done = results.filter(Boolean).length;
   const clock = new Clock('translate', passages.reduce((n, p, i) => n + (results[i] ? 0 : p.size), 0));
-  let model, failures = 0;
-  const load = async () => { model = await translator(noting(mine)); noting(mine)(mine.done || mine.total === 1 ? 'Translating' : 'Translating the first page'); };
+  let model, failures = 0, since = 0;
+  const load = async () => { model = await translator(noting(mine)); since = 0; noting(mine)(mine.done || mine.total === 1 ? 'Translating' : 'Translating the first page'); };
 
   const reply = async ({ ask, seed, limit }) => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -248,8 +260,9 @@ async function translate(mine, asked) {
   for (const [number, { key, size }] of passages.entries()) {
     results[number] ??= await store.get('passages', key);  // The same words twice in a book.
     if (results[number]) continue;
-    if (!model) await load();
     clock.begin();
+    if (model && since++ >= FRESH) { await model.exit(); model = null; }
+    if (!model) { const first = !clock.done; await load(); if (first) clock.begin(); }
     let said = await python().call('passage', number);
     while (said.ask) said = await python().call('answer', ...await reply(said));
     results[number] = [said.text, said.doubt];
@@ -276,7 +289,8 @@ async function narrate(mine, asked) {
   mine.note = 'Reading the book';
   await give(asked.book);
   const { parts, gap } = await python().call('plan_sound', asked);
-  const keys = parts.map(p => `${voiceKind.dtype}:${p.key}`), done = [], lost = [];
+  const { name: codec, rate, frame } = await encoding();
+  const keys = parts.map(p => `${voiceKind.dtype}:${codec}-${rate}:${p.key}`), done = [], lost = [];
   for (const key of keys) done.push(await store.get('parts', key));
   mine.total = parts.length; mine.done = done.filter(Boolean).length;
   const clock = new Clock('audiobook', parts.reduce((n, p, i) => n + (done[i] ? 0 : p.size), 0));
@@ -320,17 +334,16 @@ async function narrate(mine, asked) {
     mine.note = await clock.end(part.size) || mine.note;
   }
   mine.note = 'Joining the parts';
-  if (new Set(done.map(d => d.codec)).size > 1) throw Error('Parts of this book were made by another version of this browser. Delete its unfinished work, then start again');
   // Silence between chapters, from the middle of an encoded stretch of it.
-  const { codec, config, frame, rate } = done[0], frames = Math.round(gap * rate / frame);
+  const { config } = done[0], frames = Math.round(gap * rate / frame);
   if (parts.some((p, i) => i && p.chapter !== parts[i - 1].chapter)) {
-    quiet = await store.get('notes', `quiet-${codec}`);
+    quiet = await store.get('notes', `quiet-${codec}-${rate}`);
     if (!quiet) {
       if (!voice) await speaker(mine);
       const { data, sizes } = await voice.call('encode', { pieces: [[new Float32Array(0), gap + 1]] });
       const from = 8, skip = sizes.slice(0, from).reduce((a, b) => a + b, 0), kept = sizes.slice(from, from + frames);
       quiet = { sizes: kept, data: new Blob([data.slice(skip, skip + kept.reduce((a, b) => a + b, 0))]) };
-      await store.put('notes', `quiet-${codec}`, quiet);
+      await store.put('notes', `quiet-${codec}-${rate}`, quiet);
     }
   }
   const pause = done.map((_, i) => i + 1 < parts.length && parts[i + 1].chapter !== parts[i].chapter);
@@ -352,7 +365,7 @@ async function state() {
     languages: library.languages, voices: library.voices, formats: library.formats,
     models: await models(), model: await translatorKept() >= library.translator.size ? library.translator.name : '',
     voice: { size: voiceKind.size, page: library.voice, here: Boolean(kept), kept: LOADS, program: PROGRAMS, program_from: 'this site',
-      about: voiceKind === VOICES.processor ? 'This browser cannot use a graphics chip, so reading aloud is slow: about twice as long as the audiobook lasts, or more.' : '' },
+      about: voiceKind === VOICES.core ? 'This browser lets the page use only one processor core, so reading aloud is slow: about twice as long as the audiobook lasts, or more.' : '' },
     saves: { translate: ['epub', 'md'], audiobook: ['m4b'] }, rates: await store.get('notes', 'rates') ?? {}, kept: await keptHere(), job,
   };
 }

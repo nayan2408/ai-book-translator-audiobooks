@@ -82,7 +82,8 @@ you hit to `AGENTS.md`, in a line or two.
 | Choose chapters | `kit/narration.py`, `chapters_of()` | `Book` → `Document`, without the skipped ones |
 | Make speakable | `kit/narrate/speech_text.py`, `speakable()` | "Dr. Lee, £3" → "Doctor Lee, 3 pounds" |
 | Speak | `kit/narrate/pipeline.py`, `Narrator` | text → parts of about 3 minutes → one file |
-| The page | `kit/web.py`, `kit/page.html` | runs the two scripts and reads what they print |
+| The page | `website/app/index.html` with `kit/web.py` | runs the two scripts and reads what they print |
+| The page, without the kit | `website/app/engine.js` with `kit/browser.py` | runs the same Python and the models in the browser |
 
 Markdown is the meeting point. Anything that can produce Markdown with chapter headings
 can become an audiobook; anything that reads it can become an output.
@@ -204,7 +205,7 @@ Narrator(Settings(voice="my_voice", workers=1), engine=MyEngine()).render_file("
 To build it in for good, four places assume Kokoro: `get_engine()`, `_worker_init()` in
 `pipeline.py` (each worker process loads its own engine), `ensure_models()` (the download),
 and `kit/voices.py` (the samples). **Add the engine's name to the `voice` list in
-`_split_parts()`** as well: finished parts are found by a hash of it, and without that a
+`split_parts()`** as well: finished parts are found by a hash of it, and without that a
 resumed book could mix two engines.
 
 ## Audiobooks in another language
@@ -224,13 +225,13 @@ Have someone who speaks the language listen before calling it done.
 ## Add an option
 
 1. `audiobook.py` or `translate.py`: `parser.add_argument(...)`, and use it.
-2. If it changes the sound, it must reach the `voice` list in `_split_parts()`. If it
+2. If it changes the sound, it must reach the `voice` list in `split_parts()`. If it
    changes the translation, it must be part of what `request_for()` returns. Otherwise a
    resumed book mixes old and new.
-3. The page, if it belongs there: a field in `kit/page.html`, its value in the object that
+3. The page, if it belongs there: a field in `website/app/index.html`, its value in the object that
    `start()` sends there, and the matching piece of `command` in `start()` in `kit/web.py`.
    Values from the page are untrusted: check them against a list, or convert them, as
-   the others are.
+   the others are. Then use it in `kit/browser.py`, which gets the same object.
 4. README.
 
 Please do not add a third script to run. Two is a feature.

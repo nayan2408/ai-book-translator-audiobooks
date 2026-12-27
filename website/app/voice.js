@@ -1,7 +1,9 @@
 // The voice, in a worker: text to sound, and sound to small encoded parts. Ending the worker
 // gives all its memory back.
+import { RATE, doubled, encoding, trimmed } from './sound.js';
+
 const lib = new URL('../lib/kokoro/', import.meta.url);
-const RATE = 24000, MOST = 505;  // The model takes 510 sounds at a time, and would drop the rest without a word.
+const MOST = 505;  // The model takes 510 sounds at a time, and would drop the rest without a word.
 let tts, codec;
 
 const does = {
@@ -16,7 +18,6 @@ const does = {
     const own = tts.tokenizer;
     tts.tokenizer = (sounds, options) => { if (sounds.length > MOST) throw Error('too long'); return own(sounds, options); };
     codec = await encoding();
-    return codec.name;
   },
   // `careful` also cuts a text the model fails on, so that one odd word cannot stop a book.
   async say({ text, voice, speed, careful }) {
@@ -25,7 +26,7 @@ const does = {
       try {
         const { audio } = await tts.generate(part, { voice, speed });
         if (!audio.length || !Number.isFinite(audio[audio.length >> 1]) || !audio.some(s => Math.abs(s) > 1e-3)) throw Error('no sound came out');
-        return [audio];
+        return [trimmed(audio)];
       } catch (error) {
         if (!careful && error.message !== 'too long') throw error;
         const middle = part.indexOf(' ', part.length >> 1);
@@ -49,17 +50,6 @@ function joined(pieces) {
   return all;
 }
 
-// AAC plays everywhere. Where the browser cannot make it, Opus.
-async function encoding() {
-  const aac = { codec: 'mp4a.40.2', sampleRate: RATE, numberOfChannels: 1, bitrate: 64000 };
-  const opus = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1, bitrate: 48000 };
-  const can = async config => { try { return (await AudioEncoder.isConfigSupported(config)).supported; } catch { return false; } };
-  // Every encoder starts with a moment of silence of its own: `delay`, in samples.
-  if (await can(aac)) return { name: 'aac', config: aac, rate: RATE, frame: 1024, delay: 2112 };
-  if (await can(opus)) return { name: 'opus', config: opus, rate: 48000, frame: 960, delay: 156 };
-  throw Error('This browser cannot make sound files. A current Chrome, Edge, Safari or Firefox can');
-}
-
 async function encode(samples) {
   const frames = []; let config, failed;
   const encoder = new AudioEncoder({ error: e => { failed = e; }, output: (chunk, about) => {
@@ -67,16 +57,18 @@ async function encode(samples) {
     if (about?.decoderConfig?.description) config ??= new Uint8Array(ArrayBuffer.isView(about.decoderConfig.description) ? about.decoderConfig.description.buffer.slice(about.decoderConfig.description.byteOffset, about.decoderConfig.description.byteOffset + about.decoderConfig.description.byteLength) : about.decoderConfig.description);
   } });
   encoder.configure(codec.config);
-  const whole = joined([samples, new Float32Array(2 * codec.delay)]);  // So that the end is not cut off.
-  for (let at = 0; at < whole.length; at += RATE) {
-    const data = whole.subarray(at, at + RATE);
-    const sound = new AudioData({ format: 'f32-planar', sampleRate: RATE, numberOfChannels: 1, numberOfFrames: data.length, timestamp: at / RATE * 1e6, data });
+  const rate = codec.config.sampleRate;
+  const longer = joined([samples, new Float32Array(2 * codec.delay)]);  // So that the end is not cut off.
+  const whole = rate === RATE ? longer : doubled(longer);
+  for (let at = 0; at < whole.length; at += rate) {
+    const data = whole.subarray(at, at + rate);
+    const sound = new AudioData({ format: 'f32-planar', sampleRate: rate, numberOfChannels: 1, numberOfFrames: data.length, timestamp: at / rate * 1e6, data });
     encoder.encode(sound); sound.close();
   }
   await encoder.flush(); encoder.close();
   if (failed) throw failed;
   if (!config && codec.name === 'opus') config = Uint8Array.of(...new TextEncoder().encode('OpusHead'), 1, 1, 56, 1, 0xc0, 0x5d, 0, 0, 0, 0, 0);
-  return { data: joinedBytes(frames), sizes: frames.map(f => f.length), config: [...config], codec: codec.name, rate: codec.rate, frame: codec.frame, delay: codec.delay / RATE };
+  return { data: joinedBytes(frames), sizes: frames.map(f => f.length), config: [...config], codec: codec.name, rate: codec.rate, frame: codec.frame, delay: codec.delay / codec.rate };
 }
 
 function joinedBytes(frames) {
