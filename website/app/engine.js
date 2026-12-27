@@ -325,12 +325,13 @@ async function narrate(mine, asked) {
       starts.push((await python().call('starts', text, samples)).map(s => s + at));
       pieces.push([samples, after]);
       at += samples.length / 24000 + after;
+      mine.within = pieces.length / (part.items.length + 1);
     }
     const { data, ...sound } = await voice.call('encode', { pieces });
     if (stopping) throw Error('stopped');
     done[number] = { ...sound, starts: starts.map(list => list.map(s => s + sound.delay)), data: new Blob([data]) };
     await store.put('parts', keys[number], done[number]);
-    mine.done++;
+    mine.done++; mine.within = 0;
     mine.note = await clock.end(part.size) || mine.note;
   }
   mine.note = 'Joining the parts';

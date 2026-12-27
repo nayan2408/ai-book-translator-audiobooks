@@ -33,13 +33,14 @@ used and extended through one: open the folder in your agent and say what you wa
 
 ## In your browser
 
-[Open the app](https://rohitdavas.github.io/ai-book-translator-audiobooks/app/): add an ebook, translate it, make the audiobook, read it side by
-side. Nothing to install.
+[Open the app](https://rohitdavas.github.io/ai-book-translator-audiobooks/app/):
+add an ebook, translate it, make the audiobook, read it side by side. Nothing to install.
 
 - **You need** a computer with 8 GB of memory and a graphics chip that a current Chrome or
   Edge can use (WebGPU). The page says so if yours will not do. Phones can only use the reader.
-- **It downloads** the translation model (1.3 GB) and the voice (326 MB), each once and only when you press the button. They come from Hugging Face
-  and stay in your browser until you delete them, at the bottom of the page.
+- **It downloads** the translation model (1.3 GB) and the voice (326 MB), each
+  once and only when you press the button. They come from Hugging Face and stay in your
+  browser until you delete them, at the bottom of the page.
 - **Your books stay in your browser** too. Download what you want to keep.
 - **You can close the tab.** Open the page again and press "Carry on". The tab has to stay
   open for the work to go on.
@@ -50,7 +51,8 @@ formats and an even volume, use the kit. Its books open in the same reader.
 
 ## The kit
 
-The same page, run by programs on your own computer. On a Mac with Apple silicon, with Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`):
+The same page, run by programs on your own computer. On a Mac with Apple silicon, with
+Python 3.10-3.13 and `ffmpeg` (`brew install ffmpeg`):
 
 ```bash
 git clone https://github.com/rohitdavas/ai-book-translator-audiobooks.git

@@ -346,7 +346,7 @@ async function drawJob() {
   $('job-title').textContent = `${what}: ${job.book}`;
   $('running').hidden = job.state !== 'running';
   if (job.share !== undefined) { $('bar').max = 1; $('bar').value = job.share; }
-  else if (job.total) { $('bar').max = job.total; $('bar').value = job.done; } else $('bar').removeAttribute('value');
+  else if (job.total) { $('bar').max = job.total; $('bar').value = job.done + (job.within ?? 0); } else $('bar').removeAttribute('value');
   $('note').textContent = [job.total ? `${job.done} of ${job.total} ${job.kind === 'translate' ? 'passages' : 'parts'}` : '', job.note]
     .filter(Boolean).join(' · ');
   $('log').textContent = job.log.join('\n');
