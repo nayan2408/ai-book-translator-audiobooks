@@ -372,7 +372,7 @@ const chosenVoice = () => state.voices.find(v => v.id === $('voice').value);
 $('voice').onchange = () => { player.pause(); $('hear').hidden = !chosenVoice().sample; };
 $('hear').onclick = () => {
   if (!player.paused) return player.pause();
-  player.src = '/voices/' + chosenVoice().sample;
+  player.src = chosenVoice().sample;
   player.play();
 };
 player.onplay = () => $('hear').textContent = 'Pause';

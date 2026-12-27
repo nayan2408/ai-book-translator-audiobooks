@@ -426,6 +426,91 @@ shutil.disk_usage = real_disk
 for name, value in kept.items():
     setattr(tr, name, value)
 
+# the kit inside a web page: the same steps, with the models' answers handed in
+import json
+import subprocess
+from kit import browser, reader
+from kit.narrate.audio import probe_duration
+
+browser.BOOKS = D / "page"
+browser.BOOKS.mkdir()
+
+
+def ask(name, *arguments):
+    said = json.loads(browser.call(name, json.dumps(arguments)))
+    return said.get("ok", said)
+
+
+(browser.BOOKS / "a.md").write_text("# Rozdział 1\n\nTo jest pierwszy akapit. Ma dwa zdania.\n\nDrugi akapit.\n\n"
+                                    "# Rozdział 2\n\nKoniec.", encoding="utf-8")
+(browser.BOOKS / "b.txt").write_text("The cat and the dog of that house. " * 40, encoding="utf-8")
+WORDS = {"Rozdział 1": "Chapter 1", "Rozdział 2": "Chapter 2", "Koniec.": "The end.", "Drugi akapit.": "Second paragraph.",
+         "To jest pierwszy akapit. Ma dwa zdania.": "This is the first paragraph. It has two sentences.",
+         "To jest pierwszy akapit. Ma dwa zdania.\n\nDrugi akapit.": "Merged into one."}
+plan = ask("plan_translation", {"book": "a.md", "title": "The Book"})
+asked, results = 0, []
+for number in range(len(plan["passages"])):
+    said = ask("passage", number)
+    while "ask" in said:
+        asked += 1
+        said = ask("answer", WORDS[said["ask"].split("explanation:\n\n")[1]], True)
+    results.append([said["text"], said["doubt"]])
+ok("page: a passage that came back merged is asked again in pieces", asked == 7 and results[1] == [
+    "This is the first paragraph. It has two sentences.\n\nSecond paragraph.", ""], (asked, results))
+made = ask("finish_translation", results)
+read = reader.load(browser.BOOKS / made["read"])
+ok("page: the translated book and its reader file", made["output"] == "a-en.epub" and
+   read["chapters"][0]["blocks"][1]["s"][1] == ["Ma dwa zdania.", "It has two sentences."], made)
+refused = ask("plan_translation", {"book": "b.txt"})
+ok("page: a reason is given, not a crash", "already in English" in refused.get("error", ""), refused)
+
+sound = ask("plan_sound", {"book": "a-en.epub"})
+ok("page: parts to read aloud", [p["title"] for p in sound["parts"]] == ["Chapter 1", "Chapter 2"] and
+   max(len(text) for p in sound["parts"] for text, _ in p["items"]) <= 400 / browser.PER_LETTER, sound)
+
+
+def encoded(seconds):
+    """A tone as AAC frames, the way a browser's own encoder gives them."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=440:d={seconds}:r=24000", "-ac", "1",
+                          "-c:a", "aac", "-f", "adts", "-"], capture_output=True, check=True).stdout
+    found = []
+    while raw:
+        length = (raw[3] & 3) << 11 | raw[4] << 3 | raw[5] >> 5
+        found.append(raw[7:length])
+        raw = raw[length:]
+    return found
+
+
+frames = [encoded(4), encoded(2)]
+quiet = [frames[0][-1]] * 33
+parts = [{"sizes": [len(f) for f in frames[0] + quiet], "silence": True, "starts": [[0.0], [1.0, 2.0], [3.0]]},
+         {"sizes": [len(f) for f in frames[1]], "silence": False, "starts": [[0.0], [1.0]]}]
+made = ask("finish_sound", "aac", [0x13, 0x08], 1024, 24000, 33, parts)
+book = browser.BOOKS / made.get("output", "nothing")
+with book.open("ab") as file:
+    file.write(b"".join(frames[0] + quiet + frames[1]))
+about = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_chapters", "-show_format", "-of", "json", str(book)],
+                                  capture_output=True, text=True, encoding="utf-8").stdout)
+total = sum(len(p["sizes"]) for p in parts) * 1024 / 24000
+ok("page: the audiobook has its length, title and chapters", abs(probe_duration(book) - total) < .1 and
+   about["format"]["tags"].get("title") == "The Book" and
+   [c["tags"]["title"] for c in about["chapters"]] == ["Chapter 1", "Chapter 2"], (made, about))
+noise = subprocess.run(["ffmpeg", "-v", "error", "-i", str(book), "-f", "null", "-"], capture_output=True).stderr
+ok("page: a player finds nothing wrong with it", not noise, noise)
+read = reader.load(browser.BOOKS / made["read"])
+second = read["chapters"][1]["blocks"][0]["s"][0]
+ok("page: the original is still beside the sentence that is read", second[0] == "Rozdział 2" and
+   abs(second[2] - (len(frames[0]) + 33) * 1024 / 24000) < .02, read["chapters"][1])
+
+# Word files where pandoc cannot run
+import pypandoc
+(D / "w.md").write_text("---\ntitle: The Lamp\nauthor: Ann Ray\n---\n\n# One\n\nIt *rained*.\n\n- a thing\n\n"
+                        "## Sub\n\nMore.\n\n# Two\n\nEnd.", encoding="utf-8")
+pypandoc.convert_file(str(D / "w.md"), "docx", outputfile=str(D / "w.docx"))
+plain, whole = ebook._from_word(D / "w.docx"), ebook.load(D / "w.docx")
+ok("Word without pandoc reads the same", (plain.markdown, plain.title, plain.author) ==
+   (whole.markdown.replace("*", ""), whole.title, whole.author), plain)
+
 # old encodings
 SAMPLES = {
     "fr cp1252": "Longtemps, je me suis couché de bonne heure. Parfois, à peine ma bougie éteinte, mes yeux se fermaient si vite que je n’avais pas le temps de me dire : « Je m’endors. » Et, une demi-heure après, la pensée qu’il était temps de chercher le sommeil m’éveillait.",

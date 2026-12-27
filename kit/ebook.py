@@ -45,6 +45,7 @@ class Book:
 
 
 PANDOC = {".docx": "docx", ".odt": "odt", ".rtf": "rtf", ".fb2": "fb2"}
+WITHOUT_PANDOC = {".docx"}  # Also read, more simply, where pandoc cannot run: in a web page.
 KINDLE = {".mobi", ".azw3", ".azw"}
 SUPPORTED = (".md", ".markdown", ".txt", ".epub", ".html", ".htm", ".xhtml", ".pdf",
              *PANDOC, *sorted(KINDLE))
@@ -85,7 +86,12 @@ def _load(path: Path, toc_depth: int) -> Book:
 
 
 def _from_pandoc(path: Path, kind: str) -> Book:
-    import pypandoc
+    try:
+        import pypandoc
+    except ImportError:
+        if path.suffix.lower() not in WITHOUT_PANDOC:
+            raise EbookError(f"{path.suffix} files cannot be read here") from None
+        return _from_word(path)
 
     tool = pypandoc.get_pandoc_path()
 
@@ -110,6 +116,70 @@ def _from_pandoc(path: Path, kind: str) -> Book:
     author = about.get("author", {})
     first = author["c"][0] if author.get("t") == "MetaList" and author["c"] else author
     book.author = words(first or []) or None
+    return book
+
+
+def _from_word(path: Path) -> Book:
+    """The words of a Word file: headings, paragraphs, lists and tables, as HTML."""
+    with zipfile.ZipFile(path) as zf:
+        names = set(zf.namelist())
+        body = _parse_xml(zf.read("word/document.xml")).find("{*}body")
+        styles = _parse_xml(zf.read("word/styles.xml")) if "word/styles.xml" in names else etree.Element("none")
+        about = _parse_xml(zf.read("docProps/core.xml")) if "docProps/core.xml" in names else etree.Element("none")
+
+    def value(el, *steps: str) -> str:
+        for step in steps:
+            el = el.find(f"{{*}}{step}") if el is not None else None
+        return next((v for k, v in el.attrib.items() if k.endswith("}val")), "") if el is not None else ""
+
+    level = {}  # Of heading styles, whatever language their names are in.
+    for style in styles.iterfind("{*}style"):
+        key = next((v for k, v in style.attrib.items() if k.endswith("}styleId")), "")
+        name = value(style, "name").lower()
+        depth = value(style, "pPr", "outlineLvl")
+        if found := re.fullmatch(r"heading (\d)", name):
+            level[key] = int(found[1])
+        elif depth.isdigit() and int(depth) < 6:
+            level[key] = int(depth) + 1
+        elif name in ("title", "subtitle", "author", "date"):
+            level[key] = 0
+
+    def words(paragraph) -> str:
+        out = []
+        for el in paragraph.iter("{*}t", "{*}br", "{*}tab", "{*}noBreakHyphen"):
+            if any(up.tag.rsplit("}", 1)[-1] in ("del", "txbxContent") for up in el.iterancestors()):
+                continue
+            kind = el.tag.rsplit("}", 1)[-1]
+            out.append(html_lib.escape(el.text or "") if kind == "t" else {"br": "<br/>", "tab": " "}.get(kind, "-"))
+        return "".join(out)
+
+    out, title = [], None
+
+    def add(blocks) -> None:
+        nonlocal title
+        for el in blocks:
+            kind = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else ""
+            if kind == "p":
+                text, style = words(el), value(el, "pPr", "pStyle")
+                if not text.strip():
+                    continue
+                if level.get(style) == 0:  # The title page, which is not a chapter.
+                    title = title or (html_lib.unescape(text) if not out else None)
+                    continue
+                numbered = el.find("{*}pPr/{*}numPr") is not None and not level.get(style)
+                tag = f"h{level[style]}" if level.get(style) else "li" if numbered else "p"
+                out.append(f"<ul><li>{text}</li></ul>" if numbered else f"<{tag}>{text}</{tag}>")
+            elif kind == "tbl":
+                rows = ("".join(f"<td>{' '.join(words(p) for p in cell.iterfind('{*}p'))}</td>" for cell in row.iterfind("{*}tc"))
+                        for row in el.iterfind("{*}tr"))
+                out.append(f"<table>{''.join(f'<tr>{row}</tr>' for row in rows)}</table>")
+            elif kind in ("sdt", "sdtContent", "smartTag"):
+                add(el)
+
+    add(body)
+    book = _from_html(f"<html><body>{''.join(out)}</body></html>".encode())
+    core = {el.tag.rsplit("}", 1)[-1]: " ".join((el.text or "").split()) for el in about}
+    book.title, book.author = core.get("title") or title, core.get("creator") or None
     return book
 
 

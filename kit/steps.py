@@ -1,0 +1,116 @@
+"""What the two scripts and the web page have in common around the models: turning a book into
+passages, putting the answers together again, and describing a book."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import ebook, epub, reader
+from .languages import LANGUAGES, is_english
+from .narration import WORDS_PER_MINUTE, chapters_of
+from .translation import passages, size
+
+
+@dataclass
+class Plan:
+    """A book cut up for the translation model. ``jobs`` are (passage, the text before it),
+    with the title first if that is to be translated too."""
+
+    book: ebook.Book
+    groups: list[list[str]]
+    jobs: list[tuple[list[str], str]]
+    title_too: bool
+
+
+def plan_translation(book: ebook.Book, to: str, sample: bool = False, title: str | None = None) -> Plan:
+    body = re.sub(r"\A---\n.*?\n(?:---|\.\.\.)\n", "", book.markdown, flags=re.DOTALL)
+    if to == "English" and is_english(body):
+        raise ebook.EbookError("this book is already in English; make the audiobook with audiobook.py")
+    groups = passages(body)
+    if sample:
+        long = next((n for n, g in enumerate(groups, 1) if size("".join(g)) > 600), 1)
+        groups = groups[:long + 1]
+    if not groups:
+        raise ebook.EbookError("no readable text found")
+    title_too = bool(book.title) and not title
+    jobs, before = ([([book.title], "")] if title_too else []), ""
+    for group in groups:
+        heading = group[0].startswith("#")
+        jobs.append((group, "" if heading else before))
+        # At most 900 bytes, so that no script can overfill the model's memory.
+        before = "" if heading else group[-1][-600:].encode()[-900:].decode(errors="ignore")
+    return Plan(book, groups, jobs, title_too)
+
+
+def _write_docx(output: Path, text: str) -> None:
+    import pypandoc
+
+    done = subprocess.run([pypandoc.get_pandoc_path(), "-f", "markdown", "-o", str(output)],
+                          input=text.encode(), capture_output=True)
+    if done.returncode:
+        raise ebook.EbookError(done.stderr.decode(errors="replace").strip()[-300:])
+
+
+def save_translation(output: Path, plan: Plan, results: list[list[str]], to: str, title: str,
+                     author: str | None, sample: bool = False) -> tuple[str, Path | None]:
+    """Write the book, and beside it the file for the reader. ``title`` is for a book
+    whose own was not translated. Returns the title used and the reader's file."""
+    if plan.title_too:
+        title = " ".join(results[0][0].split())
+        results = results[1:]
+    author = author or plan.book.author
+    text = "\n\n".join(result for result, _ in results)
+    part = output.with_name(f"{output.stem}.part{output.suffix}")  # Whole files only.
+    if output.suffix.lower() == ".epub":
+        epub.write(part, text, title, author, LANGUAGES[to], plan.book.cover)
+    else:
+        front = "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n"
+                        for k, v in (("title", title), ("author", author)) if v)
+        text = f"---\n{front}---\n\n{text}\n"
+        if output.suffix.lower() == ".docx":
+            _write_docx(part, text)
+        else:
+            part.write_text(text, encoding="utf-8")
+    part.replace(output)
+    if sample:
+        return title, None
+    chapters = reader.from_translation(plan.groups, [result for result, _ in results])
+    return title, reader.save(reader.beside(output), chapters, title, author, LANGUAGES[to])
+
+
+def doubts(results: list[list[str]]) -> list[str]:
+    """Passages worth a look, as the page and the terminal show them."""
+    return [f"{wrong}: {' '.join(text.split())[:90]}" for text, wrong in results if wrong]
+
+
+def names_from(text: str) -> dict[str, str]:
+    """Names to spell one's own way, typed one per line: Józio = Jozio."""
+    return dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1)
+                for line in text.splitlines() if re.search(r"\S\s*=\s*\S", line))
+
+
+def safe_name(name: str) -> str:
+    """A file name that every system takes, for a book of a kind that can be read."""
+    name = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", Path(name.replace("\\", "/")).name).lstrip(". ")
+    while len(name.encode()) > 150:  # Room for what gets added; most systems stop at 255.
+        name = Path(name).stem[:-1].rstrip() + Path(name).suffix
+    if Path(name).suffix.lower() not in ebook.SUPPORTED:
+        raise ebook.EbookError(f"This kind of file cannot be read. These can: {' '.join(ebook.SUPPORTED)}")
+    return name
+
+
+def details(path: Path) -> dict:
+    """What the page shows about a book."""
+    book = ebook.load(path)
+    title = book.title or path.stem.replace("_", " ")
+    document, skipped = chapters_of(book, title)
+    if not document.chapters:
+        raise ebook.EbookError("No readable text was found in this book")
+    return {"book": path.name, "title": title, "author": book.author or "",
+            "english": is_english(book.markdown), "size": size(book.markdown), "skipped": skipped,
+            "minutes": document.word_count / WORDS_PER_MINUTE,
+            "chapters": [[c.title, c.word_count] for c in document]}

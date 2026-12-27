@@ -15,6 +15,7 @@ import base64
 import html
 import sys
 import tempfile
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -45,6 +46,22 @@ GRADES = {voice: grade for grade, names in {
     "D": "af_jessica af_river am_echo am_eric am_liam am_onyx bf_alice bf_lily bm_daniel "
          "zf_xiaobei zf_xiaoni zf_xiaoxiao zf_xiaoyi zm_yunjian zm_yunxi zm_yunxia zm_yunyang",
     "D-": "am_santa", "F+": "am_adam"}.items() for voice in names.split()}
+
+
+# Suggested for audiobooks, best first.
+SUGGESTED = ["af_heart", "af_bella", "bf_emma", "bf_isabella", "am_michael", "bm_george"]
+
+
+def listed(voices: list[str], sample: Callable[[str], str]) -> list[dict]:
+    """The voices as the page offers them. ``sample`` gives the address of a recording, or nothing."""
+    found = []
+    for voice in [*SUGGESTED, *sorted((v for v in voices if v not in SUGGESTED), key=order)]:
+        accent, gender, _ = describe(voice)
+        label = voice if "," in voice else voice.split("_")[1].capitalize()
+        about = "blend" if "," in voice else " ".join(filter(None, [accent, gender.lower()]))
+        found.append({"id": voice, "label": f"{label} ({about})", "suggested": voice in SUGGESTED,
+                      "sample": sample(voice)})
+    return found
 
 
 def sample_path(voice: str) -> Path:

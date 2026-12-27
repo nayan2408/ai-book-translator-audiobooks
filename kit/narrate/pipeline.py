@@ -165,7 +165,7 @@ class _Part:
         return sum(len(text) for text, _ in self.items)
 
 
-def _split_parts(prepared: Sequence[_PreparedChapter], settings: Settings, folder: Path) -> list[_Part]:
+def split_parts(prepared: Sequence[_PreparedChapter], settings: Settings, folder: Path) -> list[_Part]:
     parts = []
     voice = [settings.voice, settings.speed, settings.variant, settings.resolved_language()]
     for number, chapter in enumerate(prepared):
@@ -233,6 +233,34 @@ def _part_times(part: _Part, samples: np.ndarray) -> list[list[float]]:
     every = [sentences(text) for text, _ in part.items]
     flat = iter(sentence_starts(samples, [s for some in every for s in some], SAMPLE_RATE))
     return [[next(flat) for _ in some] for some in every]
+
+
+def lay_out(
+    prepared: Sequence[_PreparedChapter],
+    parts: Sequence[_Part],
+    lengths: Sequence[int],
+    times: Sequence[list[list[float]]],
+    gap: int,
+) -> tuple[list[tuple[Block, list[tuple[str, float]]]], list[ChapterMark]]:
+    """Where everything is once the parts are joined, ``gap`` samples between chapters:
+    each block with its sentences as spoken and when they begin, and the chapters."""
+    sources = iter([block for chapter in prepared for block in chapter.sources])
+    spoken: list[tuple[Block, list[tuple[str, float]]]] = []
+    chapters: list[ChapterMark] = []
+    written = start = 0
+    for index, (part, length) in enumerate(zip(parts, lengths, strict=True)):
+        if index and part.chapter != parts[index - 1].chapter:
+            written += gap
+            start = written
+        for (text, _), starts in zip(part.items, times[index]):
+            block = next(sources)
+            if not spoken or spoken[-1][0] is not block:
+                spoken.append((block, []))
+            spoken[-1][1].extend((s, written / SAMPLE_RATE + t) for s, t in zip(sentences(text), starts))
+        written += length
+        if index + 1 == len(parts) or parts[index + 1].chapter != part.chapter:
+            chapters.append(ChapterMark(part.title, start / SAMPLE_RATE, written / SAMPLE_RATE))
+    return spoken, chapters
 
 
 # --- worker-process plumbing -------------------------------------------------
@@ -376,7 +404,7 @@ class Narrator:
             raise EmptyDocumentError("nothing to narrate after normalisation")
 
         with _work_directory(settings) as work_dir:
-            parts = _split_parts(prepared, settings, work_dir)
+            parts = split_parts(prepared, settings, work_dir)
             self._check_disk(parts, work_dir)
             lost = self._synthesise_all(parts, progress)
             synthesis_seconds = time.perf_counter() - started
@@ -468,10 +496,9 @@ class Narrator:
         # RF64 is WAV without the 4 GB ceiling.
         settings = self.settings
         joined = folder / f"joined-{os.getpid()}.tmp"
-        chapters: list[ChapterMark] = []
-        written, loudest, start = 0, 0.0, 0
-        sources = iter([block for chapter in prepared for block in chapter.sources])
-        spoken: list[tuple[Block, list[tuple[str, float]]]] = []
+        lengths: list[int] = []
+        times: list[list[list[float]]] = []
+        loudest = 0.0
         gap = np.zeros(int(settings.pauses.chapter * SAMPLE_RATE), dtype=np.float32)
         try:
             with sf.SoundFile(
@@ -480,24 +507,14 @@ class Narrator:
                 for index, part in enumerate(parts):
                     if index and part.chapter != parts[index - 1].chapter:
                         out.write(gap)
-                        written += gap.size
-                        start = written
                     samples, _ = read_wav(part.path)
-                    for (text, _), starts in zip(part.items, _part_times(part, samples)):
-                        block = next(sources)
-                        if not spoken or spoken[-1][0] is not block:
-                            spoken.append((block, []))
-                        spoken[-1][1].extend(
-                            (s, written / SAMPLE_RATE + t) for s, t in zip(sentences(text), starts))
                     out.write(samples)
-                    written += samples.size
+                    lengths.append(samples.size)
+                    times.append(_part_times(part, samples))
                     if samples.size:
                         loudest = max(loudest, float(np.max(np.abs(samples))))
-                    if index + 1 == len(parts) or parts[index + 1].chapter != part.chapter:
-                        chapters.append(
-                            ChapterMark(part.title, start / SAMPLE_RATE, written / SAMPLE_RATE)
-                        )
-            duration = written / SAMPLE_RATE
+            spoken, chapters = lay_out(prepared, parts, lengths, times, gap.size)
+            duration = chapters[-1].end
             peak = 20 * float(np.log10(loudest)) if loudest else float("-inf")
             encode(
                 joined,

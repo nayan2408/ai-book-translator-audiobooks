@@ -18,25 +18,15 @@ if __name__ == "__main__":
 
 import argparse
 import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
-from kit import ebook, epub, reader
-from kit.languages import LANGUAGES, find, is_english
-from kit.translation import MODELS, TranslateError, check_choice, chosen, explain, passages, size, translate_all
+from kit import ebook
+from kit.languages import LANGUAGES, find
+from kit.steps import doubts, plan_translation, save_translation
+from kit.translation import MODELS, TranslateError, check_choice, chosen, explain, translate_all
 
 FORMATS = (".epub", ".docx", ".md")
-
-
-def write_docx(output: Path, text: str) -> None:
-    import pypandoc
-
-    done = subprocess.run([pypandoc.get_pandoc_path(), "-f", "markdown", "-o", str(output)],
-                          input=text.encode(), capture_output=True)
-    if done.returncode:
-        raise ebook.EbookError(done.stderr.decode(errors="replace").strip()[-300:])
 
 
 def main() -> int:
@@ -79,52 +69,22 @@ def main() -> int:
     if not model:
         raise TranslateError(f"choose a translation model\n{explain()}")
     check_choice(model)
-    body = re.sub(r"\A---\n.*?\n(?:---|\.\.\.)\n", "", book.markdown, flags=re.DOTALL)
-    if to == "English" and is_english(body):
-        raise ebook.EbookError("this book is already in English; make the audiobook with audiobook.py")
     names = json.loads(args.names.read_text(encoding="utf-8")) if args.names else {}
-    groups = passages(body)
-    if args.sample:
-        long = next((n for n, g in enumerate(groups, 1) if size("".join(g)) > 600), 1)
-        groups = groups[:long + 1]
-    if not groups:
-        raise ebook.EbookError("no readable text found")
-
-    translate_title = bool(book.title) and not args.title
-    jobs, before = ([([book.title], "")] if translate_title else []), ""
-    for group in groups:
-        heading = group[0].startswith("#")
-        jobs.append((group, "" if heading else before))
-        # At most 900 bytes, so that no script can overfill the model's memory.
-        before = "" if heading else group[-1][-600:].encode()[-900:].decode(errors="ignore")
+    plan = plan_translation(book, to, args.sample, args.title)
     check_writable(output)
     one_at_a_time()
     keep_awake()
-    results = translate_all(jobs, names, to, model)
+    results = translate_all(plan.jobs, names, to, model)
 
-    title = args.title or (" ".join(results.pop(0)[0].split()) if translate_title else args.book.stem.replace("_", " "))
-    author = args.author or book.author
-    text = "\n\n".join(result for result, _ in results)
-    part = output.with_name(f"{output.stem}.part{output.suffix}")  # Whole files only.
-    if output.suffix.lower() == ".epub":
-        epub.write(part, text, title, author, code, book.cover)
-    else:
-        front = "".join(f"{k}: {json.dumps(v, ensure_ascii=False)}\n"
-                        for k, v in (("title", title), ("author", author)) if v)
-        text = f"---\n{front}---\n\n{text}\n"
-        if output.suffix.lower() == ".docx":
-            write_docx(part, text)
-        else:
-            part.write_text(text, encoding="utf-8")
-    part.replace(output)
-    if not args.sample:
-        chapters = reader.from_translation(groups, [result for result, _ in results])
-        print(f"to read both side by side: {reader.save(reader.beside(output), chapters, title, author, code)}")
-
-    doubts = [(wrong, result) for result, wrong in results if wrong]
-    for wrong, passage in doubts:
-        print(f"CHECK: {wrong}: {' '.join(passage.split())[:90]}")
-    print(f"\n{output}  \"{title}\", {len(text.split()):,} words, {len(doubts)} passages to check")
+    title, beside = save_translation(output, plan, results, to, args.title or args.book.stem.replace("_", " "),
+                                     args.author, args.sample)
+    if beside:
+        print(f"to read both side by side: {beside}")
+    checks = doubts(results)
+    for line in checks:
+        print(f"CHECK: {line}")
+    words = sum(len(text.split()) for text, _ in results)
+    print(f"\n{output}  \"{title}\", {words:,} words, {len(checks)} passages to check")
     return 0
 
 

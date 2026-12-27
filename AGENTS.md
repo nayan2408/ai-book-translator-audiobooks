@@ -133,7 +133,7 @@ one short book end to end. Traps already hit:
 - Adding the cover with ffmpeg's `-frames:v 1` in the same step as the audio
   cuts the audio to a fraction of a second. Keep the cover step stream-copied.
 - Finished parts are reused by file name, a hash of their final text, voice, speed,
-  model and language (`_split_parts`). Anything new that alters the sound must go
+  model and language (`split_parts`). Anything new that alters the sound must go
   into it.
 - `multiprocessing.Pool` waits forever if the system kills a worker, so narration
   uses `ProcessPoolExecutor`, which notices.

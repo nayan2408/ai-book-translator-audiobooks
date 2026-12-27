@@ -16,6 +16,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Generator
 from pathlib import Path
 
 from .languages import LANGUAGES, OTHER_SCRIPTS
@@ -346,17 +347,20 @@ class Model:
         return "", False
 
     def _ask(self, prompt: str, seed: int, limit: int) -> tuple[str, bool]:
-        # Tencent's own settings; the 30B is meant to run without the narrower ones.
-        tuning = ({"top_p": 1.0, "top_k": 0, "repeat_penalty": 1.0} if self.name == "30b"
-                  else {"top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05})
-        body = {"messages": [{"role": "user", "content": prompt}], "temperature": 0.7,
-                "max_tokens": limit, "seed": seed, **tuning}
+        body = {"messages": [{"role": "user", "content": prompt}], "max_tokens": limit, "seed": seed,
+                **tuning(self.name)}
         request = urllib.request.Request(
             f"http://127.0.0.1:{self.port}/v1/chat/completions", json.dumps(body).encode(),
             {"Content-Type": "application/json"})
         with urllib.request.urlopen(request, timeout=900) as reply:
             choice = json.load(reply)["choices"][0]
         return (choice["message"]["content"] or "").strip(), choice["finish_reason"] == "stop"
+
+
+def tuning(name: str) -> dict:
+    """Tencent's own settings; the 30B is meant to run without the narrower ones."""
+    return {"temperature": 0.7, **({"top_p": 1.0, "top_k": 0, "repeat_penalty": 1.0} if name == "30b"
+                                   else {"top_p": 0.6, "top_k": 20, "repeat_penalty": 1.05})}
 
 
 # --- text ---------------------------------------------------------------------
@@ -435,9 +439,11 @@ def problem(source: list[str], result: str, finished: bool, to: str = "English")
     return ""
 
 
-def translate(model: Model, source: list[str], names: dict[str, str],
-              before: str = "", to: str = "English") -> tuple[str, str]:
-    """The translation, and what still looks wrong with it (usually nothing)."""
+def conversation(source: list[str], names: dict[str, str], before: str = "", to: str = "English"
+                 ) -> Generator[tuple[str, int, int], tuple[str, bool], tuple[str, str]]:
+    """What to ask the model for one passage: yields (request, seed, longest answer), takes
+    (answer, whether it ended by itself), and returns the translation and what still looks
+    wrong with it (usually nothing). Written this way because in a web page the model answers later."""
     mark, text = "", "\n\n".join(source)
     if not re.search(r"[^\W\d_]", text):
         return text, ""
@@ -445,7 +451,7 @@ def translate(model: Model, source: list[str], names: dict[str, str],
         mark, text = heading[1] + " ", heading[2]
     limit = min(2400, 200 + size(text))
     for seed in (1, 2):
-        result, finished = model.ask(request_for(text, names, before, to), seed, limit)
+        result, finished = yield request_for(text, names, before, to), seed, limit
         if mark:
             result = " ".join(result.split()).lstrip("# ")
         else:  # Text that came back as a heading would become a chapter.
@@ -455,9 +461,32 @@ def translate(model: Model, source: list[str], names: dict[str, str],
             return mark + result, ""
     if len(source) == 1:
         return mark + (result or text), wrong  # Better untranslated than missing.
-    parts = [translate(model, [paragraph], names, earlier, to)
-             for earlier, paragraph in zip([before, *source], source)]
+    parts = []
+    for earlier, paragraph in zip([before, *source], source):
+        parts.append((yield from conversation([paragraph], names, earlier, to)))
     return "\n\n".join(p[0] for p in parts), "; ".join(dict.fromkeys(p[1] for p in parts if p[1]))
+
+
+def translate(model: Model, source: list[str], names: dict[str, str],
+              before: str = "", to: str = "English") -> tuple[str, str]:
+    talk = conversation(source, names, before, to)
+    try:
+        question = next(talk)
+        while True:
+            question = talk.send(model.ask(*question))
+    except StopIteration as end:
+        return end.value
+
+
+def key_of(job: tuple[list[str], str], names: dict[str, str], to: str) -> str:
+    """What a finished passage is kept under."""
+    request = request_for("\n\n".join(job[0]), names, job[1], to)
+    return hashlib.sha256(request.encode()).hexdigest()[:24]
+
+
+def worth_keeping(doubt: str) -> bool:
+    """A passage the model refused is worth another try next time."""
+    return "left as it is" not in doubt
 
 
 def translate_all(jobs: list[tuple[list[str], str]], names: dict[str, str], to: str,
@@ -477,21 +506,17 @@ def translate_all(jobs: list[tuple[list[str], str]], names: dict[str, str], to: 
             except (ValueError, TypeError):
                 pass  # The line being written when the run was stopped.
 
-    def key_of(job: tuple[list[str], str]) -> str:
-        request = request_for("\n\n".join(job[0]), names, job[1], to)
-        return hashlib.sha256(request.encode()).hexdigest()[:24]
-
-    todo = list({key_of(job): job for job in jobs if key_of(job) not in done}.values())
-    total, finished = sum(size("".join(g)) for g, _ in todo), 0
+    keys = [key_of(job, names, to) for job in jobs]
+    todo = {key: job for key, job in zip(keys, jobs) if key not in done}
+    total, finished = sum(size("".join(g)) for g, _ in todo.values()), 0
     print(f"{len(todo)} of {len(jobs)} passages to translate into {to} with the {model_name} model", flush=True)
     if todo:
         with Model(model_name) as model, done_file.open("a", encoding="utf-8") as record:
             record.write("\n")
             started = time.time()
-            for number, job in enumerate(todo, 1):
-                key = key_of(job)
+            for number, (key, job) in enumerate(todo.items(), 1):
                 done[key] = list(translate(model, job[0], names, job[1], to))
-                if "left as it is" not in done[key][1]:  # Those are worth another try next time.
+                if worth_keeping(done[key][1]):
                     record.write(json.dumps([key, *done[key]], ensure_ascii=False) + "\n")
                     record.flush()
                     os.fsync(record.fileno())  # Kept even if the power goes.
@@ -500,4 +525,4 @@ def translate_all(jobs: list[tuple[list[str], str]], names: dict[str, str], to: 
                 note = ("" if finished <= PASSAGE or number == len(todo) else
                         f"  about {left / 60:.0f} min left" if left > 90 else "  about a minute left")
                 print(f"  [{number}/{len(todo)}]{note}", flush=True)
-    return [done[key_of(job)] for job in jobs]
+    return [done[key] for key in keys]

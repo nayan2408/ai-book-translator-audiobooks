@@ -26,20 +26,19 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import numpy as np
 
-from . import ebook, reader
-from .languages import LANGUAGES, find, is_english
+from . import ebook, reader, steps
+from .languages import LANGUAGES, find
 from .narrate import model_paths
-from .narration import DEFAULT_VOICE, WORDS_PER_MINUTE, chapters_of
+from .narration import DEFAULT_VOICE
 from .start import BOOKS, ROOT, stop_cleanly
+from .steps import names_from, safe_name
 from .translation import choices, chosen
 from .voices import FOLDER as VOICES
-from .voices import describe, order, sample_path
+from .voices import SUGGESTED, listed, sample_path
 
 PORT = 8765
 AUDIO = (".m4b", ".mp3")
 WEBSITE = ROOT / "website"  # The reader and the theme are the same there and here.
-# Suggested for audiobooks, best first.
-SUGGESTED = ["af_heart", "af_bella", "bf_emma", "bf_isabella", "am_michael", "bm_george"]
 
 
 class Refused(Exception):
@@ -69,11 +68,7 @@ def readable() -> list[dict]:
 
 
 def save_upload(name: str, source, length: int) -> str:
-    name = re.sub(r'[\x00-\x1f<>:"/\\|?*]', "_", Path(name.replace("\\", "/")).name).lstrip(". ")
-    while len(name.encode()) > 150:  # Room for what gets added; most systems stop at 255.
-        name = Path(name).stem[:-1].rstrip() + Path(name).suffix
-    if Path(name).suffix.lower() not in ebook.SUPPORTED:
-        raise Refused(f"This kind of file cannot be read. These can: {' '.join(ebook.SUPPORTED)}")
+    name = safe_name(name)
     BOOKS.mkdir(exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=BOOKS, prefix=".upload")
     try:
@@ -97,16 +92,7 @@ def save_upload(name: str, source, length: int) -> str:
 
 @lru_cache(maxsize=16)
 def _details(path: Path, _changed: float) -> dict:
-    book = ebook.load(path)
-    title = book.title or path.stem.replace("_", " ")
-    document, skipped = chapters_of(book, title)
-    if not document.chapters:
-        raise Refused("No readable text was found in this book")
-    return {"book": path.name, "title": title, "author": book.author or "",
-            "english": is_english(book.markdown), "words": document.word_count,
-            "characters": len(book.markdown), "cover": bool(book.cover), "skipped": skipped,
-            "minutes": document.word_count / WORDS_PER_MINUTE,
-            "chapters": [[c.title, c.word_count] for c in document]}
+    return steps.details(path)
 
 
 def details(name: str) -> dict:
@@ -253,9 +239,7 @@ def start(asked: dict) -> None:
             if choice["why_not"]:
                 raise Refused(f"The {model} model will not run on this computer: it {choice['why_not']}")
             command += ["--model", model]
-            names = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1)
-                         for line in str(asked.get("names") or "").splitlines() if re.search(r"\S\s*=\s*\S", line))
-            if names:
+            if names := names_from(str(asked.get("names") or "")):
                 file = ROOT / ".cache" / "names.json"
                 file.write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")
                 command += ["--names", str(file)]
@@ -279,7 +263,6 @@ def start(asked: dict) -> None:
 # --- pages --------------------------------------------------------------------
 
 def voice_list() -> list[dict]:
-    found = []
     try:
         with np.load(model_paths().voices) as pack:  # Just the names: no need for the whole model.
             names = pack.files
@@ -287,14 +270,7 @@ def voice_list() -> list[dict]:
         names = SUGGESTED
     blends = VOICES / "blends.txt"
     extra = blends.read_text(encoding="utf-8").split() if blends.exists() else []
-    rest = sorted((v for v in [*names, *extra] if v not in SUGGESTED), key=order)
-    for voice in [*SUGGESTED, *rest]:
-        accent, gender, _ = describe(voice)
-        label = voice if "," in voice else voice.split("_")[1].capitalize()
-        about = "blend" if "," in voice else " ".join(filter(None, [accent, gender.lower()]))
-        found.append({"id": voice, "label": f"{label} ({about})", "suggested": voice in SUGGESTED,
-                      "sample": sample_path(voice).name if sample_path(voice).exists() else ""})
-    return found
+    return listed([*names, *extra], lambda voice: f"/voices/{sample_path(voice).name}" if sample_path(voice).exists() else "")
 
 
 class Handler(BaseHTTPRequestHandler):
