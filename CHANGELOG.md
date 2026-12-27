@@ -6,6 +6,9 @@
   aloud lights up in both, and pages turn with the voice or by swiping. It opens from the
   kit's page and works on the website with your own files. Tried in one browser (Chromium),
   on a chapter of four minutes.
+- You choose the translation model. The page shows the size, source and folder of each, offers
+  only those your computer can run, and downloads nothing before you say so. Setup no longer
+  downloads one by itself.
 - One look for every page: the website, the reader, the kit's page and the voice list
   (`website/theme.css`).
 - Both scripts now also write `BOOK.reader.json`, which the reader needs.

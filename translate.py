@@ -25,7 +25,7 @@ from pathlib import Path
 
 from kit import ebook, epub, reader
 from kit.languages import LANGUAGES, find, is_english
-from kit.translation import MODELS, TranslateError, best_model, passages, size, translate_all
+from kit.translation import MODELS, TranslateError, check_choice, chosen, explain, passages, size, translate_all
 
 FORMATS = (".epub", ".docx", ".md")
 
@@ -54,7 +54,7 @@ def main() -> int:
     parser.add_argument("--author", help="default: as written in the book")
     parser.add_argument("--names", type=Path, help='fixed translations: {"Józio": "Jozio"}')
     parser.add_argument("--model", choices=MODELS,
-                        help="heavier reads better (default: the best that fits this machine)")
+                        help="heavier reads better (default: the heaviest already downloaded)")
     parser.add_argument("--toc-depth", type=int, default=2, help="EPUB contents levels to keep (default 2)")
     parser.add_argument("--languages", action="store_true", help="list the languages and stop")
     args = parser.parse_args()
@@ -75,6 +75,10 @@ def main() -> int:
         parser.error("the output would replace the book")
 
     book = ebook.load(args.book, args.toc_depth)
+    model = args.model or chosen()
+    if not model:
+        raise TranslateError(f"choose a translation model\n{explain()}")
+    check_choice(model)
     body = re.sub(r"\A---\n.*?\n(?:---|\.\.\.)\n", "", book.markdown, flags=re.DOTALL)
     if to == "English" and is_english(body):
         raise ebook.EbookError("this book is already in English; make the audiobook with audiobook.py")
@@ -96,7 +100,7 @@ def main() -> int:
     check_writable(output)
     one_at_a_time()
     keep_awake()
-    results = translate_all(jobs, names, to, args.model or best_model())
+    results = translate_all(jobs, names, to, model)
 
     title = args.title or (" ".join(results.pop(0)[0].split()) if translate_title else args.book.stem.replace("_", " "))
     author = args.author or book.author

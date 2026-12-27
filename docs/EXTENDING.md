@@ -151,7 +151,8 @@ be tried. In `kit/translation.py`:
 
 1. `MODELS`: a short name, the download address, and the file's SHA-256 (on Hugging Face
    it is shown on the file's page).
-2. `NEEDS`: the free memory it wants, in GB.
+2. `SIZES`, `ABOUT`, `CARD` and `NEEDS`: what the user is told before downloading it, and
+   what it needs to run, in GB.
 3. `best_model()`: only if it should be chosen by itself on some machines.
 4. `request_for()`: the wording is the one Hy-MT3 was trained on. Another model will
    probably want its own.

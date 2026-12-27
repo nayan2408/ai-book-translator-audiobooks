@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Second half of setup on Windows and Linux: fetch everything the kit needs.
 
-ffmpeg, the voice model, llama.cpp for the graphics card and the heaviest
-translation model it can hold. All of it goes into .cache in this folder.
+ffmpeg, the voice model and llama.cpp for the graphics card. The translation model is
+chosen by the user the first time, or here with --model. All of it goes into .cache in this folder.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def warn(text: str) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", choices=translation.MODELS, help="translation model (default: best fit)")
+    parser.add_argument("--model", choices=translation.MODELS, help="download this translation model now, and try it")
     args = parser.parse_args()
 
     tools = cache_dir() / "tools"
@@ -44,24 +44,26 @@ def main() -> int:
     ensure_models("fp32")
 
     memory, cuda = translation.nvidia()
-    model = args.model or translation.best_model()
     no_card = ""
     if memory:
         print(f"graphics card: {memory:.0f} GB, CUDA {cuda}")
     elif sys.platform != "darwin":
-        no_card = ("no NVIDIA card was detected, so translation gets the light model and runs slowly. "
+        no_card = ("no NVIDIA card was detected, so only the light translation model can be used, and it is slow. "
                    "If this machine has a card, get `nvidia-smi` working, then run setup again.")
         warn(no_card)
-    print(f"translation model: {model}", flush=True)
-    loaded = translation.Model(model)  # Downloads the model and llama.cpp.
-    if memory and "CUDA" not in translation.devices(loaded.server):
+    server = translation.find_server()  # Downloads llama.cpp.
+    if memory and "CUDA" not in translation.devices(server):
         no_card = ("the NVIDIA card is there, but the translation program cannot use it and will run "
                    "very slowly. Updating the NVIDIA driver usually fixes this.")
-    with loaded:
-        english, finished = loaded.ask(translation.request_for("Dzień dobry, świecie.", {}), 1, 60)
-    if not (english and finished):
-        raise translation.TranslateError("the translation model gave no answer")
-    print(f"translation works: {english}")
+    if args.model:
+        translation.check_choice(args.model)
+        with translation.Model(args.model) as loaded:
+            english, finished = loaded.ask(translation.request_for("Dzień dobry, świecie.", {}), 1, 60)
+        if not (english and finished):
+            raise translation.TranslateError("the translation model gave no answer")
+        print(f"translation works: {english}")
+    elif not translation.chosen():
+        print("The translation model is not downloaded yet: the page asks which one you want.")
     if no_card:  # Said last, where it is seen.
         warn(no_card)
     return 0

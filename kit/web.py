@@ -31,7 +31,7 @@ from .languages import LANGUAGES, find, is_english
 from .narrate import model_paths
 from .narration import DEFAULT_VOICE, WORDS_PER_MINUTE, chapters_of
 from .start import BOOKS, ROOT, stop_cleanly
-from .translation import best_model
+from .translation import choices, chosen
 from .voices import FOLDER as VOICES
 from .voices import describe, order, sample_path
 
@@ -246,6 +246,13 @@ def start(asked: dict) -> None:
             fmt = asked.get("format") if asked.get("format") in ("epub", "docx", "md") else "epub"
             output = BOOKS / f"{stem}-{LANGUAGES[to]}{'-sample.md' if sample else '.' + fmt}"
             command = ["translate.py", str(book), "--to", to]
+            model = str(asked.get("model") or chosen())
+            choice = next((c for c in choices() if c["name"] == model), None)
+            if not choice:
+                raise Refused("Choose a translation model first")
+            if choice["why_not"]:
+                raise Refused(f"The {model} model will not run on this computer: it {choice['why_not']}")
+            command += ["--model", model]
             names = dict(re.split(r"\s*=\s*", line.strip(), maxsplit=1)
                          for line in str(asked.get("names") or "").splitlines() if re.search(r"\S\s*=\s*\S", line))
             if names:
@@ -369,7 +376,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, page, "text/html; charset=utf-8")
         elif path == "/api/state":
             self._json({"kit": str(ROOT), "books": books(), "readable": readable(), "languages": list(LANGUAGES), "voices": voice_list(),
-                        "model": best_model(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})
+                        "model": chosen(), "models": choices(), "formats": ebook.SUPPORTED, "job": job.report() if job else None})
         elif path == "/reader":
             self._send(200, (WEBSITE / "reader" / "index.html").read_bytes(), "text/html; charset=utf-8")
         elif path == "/theme.css":

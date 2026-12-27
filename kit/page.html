@@ -19,7 +19,7 @@ h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 14px
 section { padding: clamp(18px, 4vw, 30px); margin-top: 26px; }
 input, textarea { font: inherit; color: inherit; }
 button:hover:not(:disabled) { text-decoration: underline; }
-input:not([type=range]):not([type=file]), select, textarea {
+input:not([type=range]):not([type=file]):not([type=radio]), select, textarea {
   width: 100%; padding: 9px 12px; min-height: 46px; border: 2px solid var(--edge); border-radius: 4px; background: var(--paper); font-weight: 400;
 }
 label > span, .label { display: block; font-size: 15px; font-weight: 600; margin-bottom: 5px; }
@@ -47,6 +47,15 @@ audio { width: 100%; margin-top: 12px; }
 .file { overflow-wrap: anywhere; font-weight: 600; }
 .actions { margin-top: 22px; }
 input[type=range] { width: 100%; min-height: 46px; }
+fieldset { border: 0; padding: 0; margin: 0; }
+legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 5px; }
+.model { display: grid; grid-template-columns: 24px 1fr auto; gap: 0 10px; padding: 12px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.model:last-of-type { border-bottom: 1px solid var(--line); }
+.model input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--red); }
+.model.no { cursor: default; color: var(--soft); }
+.model > span { margin: 0; font-size: 16px; font-weight: 600; }
+.model .soft { grid-column: 2 / -1; font-weight: 400; font-size: 15px; }
+#download { margin-top: 14px; overflow-wrap: anywhere; font-size: 15px; }
 @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } .actions button { width: 100%; } }
 </style>
 </head>
@@ -98,6 +107,11 @@ input[type=range] { width: 100%; min-height: 46px; }
     <label data-for="audiobook"><span>Save as</span><select name="format-audiobook">
       <option value="m4b">M4B (audiobook with chapters)</option><option value="mp3">MP3</option></select></label>
   </div>
+  <details data-for="translate" id="model-box"><summary id="model-summary"></summary>
+    <fieldset><legend class="soft" style="margin:10px 0">Heavier models translate better and need a stronger computer.</legend>
+    <div id="models"></div></fieldset>
+    <div class="message" id="download" hidden></div>
+  </details>
   <details id="chapters-box"><summary id="chapters-summary"></summary><ol id="chapters"></ol><p class="soft" id="skipped"></p></details>
   <div class="row actions">
     <button class="red" id="go"></button>
@@ -170,8 +184,10 @@ function show() {
   const text = TEXT[kind];
   $('heading').textContent = text.heading;
   $('intro').textContent = text.intro;
+  $('sample').textContent = 'Try a sample first';
   $('title-label').textContent = text.title;
   $('go').textContent = text.go;
+  drawModels();
   history.replaceState(null, '', '#' + kind);
   const busy = job?.state === 'running';
   $('go').disabled = $('sample').disabled = busy;
@@ -196,6 +212,34 @@ function show() {
     (kind === 'audiobook' ? `, about ${time(book.minutes / form.speed.value)} of audio` : '');
   $('chapters').replaceChildren(...book.chapters.map(c => el('li', { textContent: c[0] })));
   $('skipped').textContent = kind === 'audiobook' && book.skipped.length ? `Not read aloud: ${book.skipped.join(', ')}` : '';
+}
+
+const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
+const chosenModel = () => state.models.find(m => m.name === form.model?.value);
+function drawModels() {
+  if (!state) return;
+  const kept = state.models.find(m => m.name === (form.model?.value || state.model) && !m.why_not)
+    ?? state.models.find(m => m.suggested && !m.why_not) ?? state.models.find(m => !m.why_not);
+  $('models').replaceChildren(...state.models.map(m => el('label', { className: 'model' + (m.why_not ? ' no' : '') },
+    el('input', { type: 'radio', name: 'model', value: m.name, checked: m === kept, disabled: Boolean(m.why_not), onchange: modelChosen }),
+    el('span', { textContent: m.name.toUpperCase() + (m.suggested && !m.why_not ? ', suggested' : '') }),
+    el('span', { textContent: m.here ? 'Downloaded' : size(m.size) }),
+    el('span', { className: 'soft', textContent: m.why_not ? `Not on this computer: ${m.why_not}` : m.about }))));
+  if (!state.model) $('model-box').open = true;
+  modelChosen();
+}
+function modelChosen() {
+  const model = chosenModel(), get = model && !model.here;
+  $('model-summary').textContent = model ? `Translation model: ${model.name.toUpperCase()}${get ? ', to download' : ''}` : 'No translation model runs on this computer';
+  $('download').hidden = !get;
+  if (get) $('download').replaceChildren(
+    el('p', {}, `Downloads ${size(model.size)} once, from `, el('a', { href: model.page, target: '_blank', rel: 'noopener', textContent: model.page.replace('https://', '') }), '.'),
+    ...(model.program ? [el('p', { textContent: `The program that runs it comes too: ${size(model.program)}, from github.com/ggml-org/llama.cpp.` })] : []),
+    el('p', { textContent: `Saved as ${model.file}. To remove it, delete that file.` }),
+    el('p', { textContent: 'Your book is not sent anywhere.' }));
+  if (kind !== 'translate') return;
+  $('go').textContent = get ? 'Download and translate the book' : TEXT.translate.go;
+  $('sample').textContent = get ? 'Download and try a sample' : 'Try a sample first';
 }
 
 function choose(next) { kind = next; show(); }
@@ -244,7 +288,7 @@ async function start(sample, again) {
   try {
     job = await call('/api/start', again ? { again } : {
       kind, sample, book: book.book, title: form.title.value, author: form.author.value,
-      to: form.to.value, names: form.names.value, voice: form.voice.value, speed: form.speed.value,
+      to: form.to.value, names: form.names.value, model: form.model?.value, voice: form.voice.value, speed: form.speed.value,
       format: form['format-' + kind].value });
     drawn = ''; follow();
     $('job').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -298,7 +342,8 @@ async function follow() {
   $('go').disabled = $('sample').disabled = busy || (kind === 'translate' && book?.english === true && form.to.value === 'English');
   if (!busy) {
     const now = await call('/api/state');
-    [state.books, state.readable] = [now.books, now.readable];
+    [state.books, state.readable, state.models, state.model] = [now.books, now.readable, now.models, now.model];
+    drawModels();
     return listBooks();
   }
   timer = setTimeout(async () => {

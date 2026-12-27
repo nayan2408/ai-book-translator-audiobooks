@@ -21,7 +21,7 @@ Run every command from this folder, with `.venv/bin/python`.
 ## First time
 
 If `.venv` is missing, run `./setup.sh` (Python 3.10-3.13; downloads about
-350 MB once; on Linux also ffmpeg and a translation model of up to 19 GB). It
+350 MB once; on Linux also ffmpeg). It
 also reports whether `ffmpeg` is missing on a Mac. Ask before installing it.
 
 ## Converting a book
@@ -56,7 +56,9 @@ wrong. Look at any `CHECK:` lines. Keep names consistent with `--names`. To
 correct the text, write `-o BOOK-en.md` (instant: passages are kept), edit that
 and narrate it. `audiobook.py` refuses books that are not in English.
 A Mac uses the 1.8B model; heavier ones are for Windows and Linux machines with NVIDIA
-cards, where they are picked automatically. On 8 GB of memory do not go heavier. Never
+cards. The user chooses: with no model there yet, `translate.py` lists those that run on this
+machine, their size, source and folder. Show them that and pass their choice as `--model`; never
+pick a download for them. On 8 GB of memory do not go heavier. Never
 translate and narrate at the same time.
 
 ## Reading side by side

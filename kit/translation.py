@@ -20,6 +20,7 @@ from pathlib import Path
 
 from .languages import LANGUAGES, OTHER_SCRIPTS
 from .narrate import cache_dir
+from .narrate.config import total_memory
 from .start import check_disk
 
 HOME = cache_dir() / "translate"
@@ -62,6 +63,14 @@ LLAMA = {  # llama.cpp for each kind of machine
                    "c88b424a2f51751706c078811b5927c11c2d7d22b720678470d06caf86cad8ac")],
 }
 
+SIZES = {"1.8b": 1_908_528_448, "7b": 4_167_995_552, "7b-q8": 8_725_748_608, "30b": 19_502_694_048}
+ABOUT = {"1.8b": "Light and quick. Understandable, with some mistakes",
+         "7b": "Reads better than the light one, made smaller to fit",
+         "7b-q8": "The same as 7b, less squeezed",
+         "30b": "The best of the four"}
+CARD = {"1.8b": 0, "7b": 7.5, "7b-q8": 11, "30b": 22}  # GB on an NVIDIA card. Some 24 GB cards report 22.5.
+PROGRAM = {"mac": 17_924_526, "vulkan": 31_191_694, "cuda12": 783_846_784, "cuda13": 656_130_865,
+           "linux-cpu": 24_831_642, "linux-cuda12": 838_793_361, "linux-cuda13": 671_717_965}  # Bytes, of LLAMA.
 NEEDS = {"1.8b": 3, "7b": 6.5, "7b-q8": 11, "30b": 22}  # GB free before starting, with a little to spare.
 PASSAGE = 1800  # Bytes of source per request: enough context, little to redo.
 FOREIGN = re.compile(r"[\u0400-\u04ff\u0590-\u06ff\u0900-\u097f\u0e00-\u0e7f"
@@ -87,11 +96,72 @@ def nvidia() -> tuple[float, float]:
     return max(map(int, sizes), default=0) / 1024, float(cuda[1]) if cuda else 0
 
 
+def model_file(name: str) -> Path:
+    return HOME / MODELS[name][0].rsplit("/", 1)[1]
+
+
 def best_model() -> str:
-    """The heaviest model that fits an NVIDIA card; the light one anywhere else."""
+    """The one to suggest: the heaviest that fits an NVIDIA card, the light one anywhere else."""
     memory, _ = nvidia()
     # 22, because some 24 GB cards report 22.5.
     return "30b" if memory >= 22 else "7b-q8" if memory >= 11 else "7b" if memory >= 7.5 else "1.8b"
+
+
+def choices() -> list[dict]:
+    """Every model, with what someone needs to know before downloading it: what it is,
+    how big, from where, to where, and whether this computer can run it."""
+    card, _ = nvidia()
+    memory = total_memory() / 1024 ** 3
+    free = shutil.disk_usage(next(p for p in (HOME, *HOME.parents) if p.exists())).free
+    build = llama_build()
+    program = 0 if (HOME / f"llama-{build}").exists() else PROGRAM[build]
+    found = []
+    for name, (address, sha256) in MODELS.items():
+        file = model_file(name)
+        here = file.exists()
+        started = file.with_name(file.name + ".part")
+        left = 0 if here else SIZES[name] - (started.stat().st_size if started.exists() else 0)
+        why = ""
+        if sys.platform == "darwin":  # Shared with everything else that is open.
+            if memory / 2 < NEEDS[name]:
+                why = f"needs a Mac with about {NEEDS[name] * 2:.0f} GB of memory; this one has {memory:.0f} GB"
+        elif CARD[name] > card:
+            why = (f"needs an NVIDIA card with about {CARD[name] + .5:.0f} GB; "
+                   + (f"this one has {card:.0f} GB" if card else "none was found"))
+        elif not card and memory < NEEDS[name] * 1.5:
+            why = f"needs about {NEEDS[name] * 1.5:.0f} GB of memory; this computer has {memory:.0f} GB"
+        if not why and not here and free < left + program * 3 + 5e8:  # The program is unpacked too.
+            why = f"needs {(left + program * 3 + 5e8) / 1e9:.1f} GB of free disk; there is {free / 1e9:.1f} GB"
+        found.append({"name": name, "about": ABOUT[name], "size": SIZES[name], "here": here, "why_not": why,
+                      "program": program, "file": str(file), "sha256": sha256,
+                      "page": address.split("/resolve/")[0], "suggested": name == best_model()})
+    return found
+
+
+def chosen() -> str:
+    """The heaviest model that is here and runs on this computer, or nothing."""
+    return next((c["name"] for c in reversed(choices()) if c["here"] and not c["why_not"]), "")
+
+
+def explain() -> str:
+    """The choices in words, for the terminal."""
+    lines = ["No translation model is on this computer yet. Choose one, and it is downloaded once:", ""]
+    for c in choices():
+        lines.append(f"  --model {c['name']:<6} {c['size'] / 1e9:5.1f} GB  {c['about']}"
+                     + (" (suggested)" if c["suggested"] and not c["why_not"] else ""))
+        lines.append(f"  {'':<22}   " + (f"Not on this computer: {c['why_not']}" if c["why_not"] else f"from {c['page']}"))
+    if c["program"]:
+        lines.append(f"\nThe program that runs it comes too: {c['program'] / 1e6:.0f} MB from {BUILDS}")
+    return "\n".join([*lines, f"\nSaved in {HOME}"])
+
+
+def check_choice(name: str) -> None:
+    choice = next(c for c in choices() if c["name"] == name)
+    if choice["why_not"]:
+        raise TranslateError(f"the {name} model will not run here: it {choice['why_not']}")
+    if not choice["here"]:
+        print(f"The {name} model is {choice['size'] / 1e9:.1f} GB, from {choice['page']}\n"
+              f"It is saved as {choice['file']}", flush=True)
 
 
 def llama_build() -> str:
@@ -111,6 +181,14 @@ def devices(server: Path) -> str:
 
 
 # --- model --------------------------------------------------------------------
+
+def digest_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as file:
+        while chunk := file.read(1 << 22):
+            digest.update(chunk)
+    return digest.hexdigest()
+
 
 def fetch(address: str, sha256: str, target: Path) -> Path:
     if target.exists():
@@ -134,11 +212,7 @@ def fetch(address: str, sha256: str, target: Path) -> Path:
         time.sleep(5 * attempt)
     else:
         raise TranslateError(f"download failed; run it again to continue from here: {address}")
-    digest = hashlib.sha256()
-    with part.open("rb") as file:
-        while chunk := file.read(1 << 22):
-            digest.update(chunk)
-    if digest.hexdigest() != sha256:
+    if digest_of(part) != sha256:
         part.unlink()
         raise TranslateError(f"{target.name} arrived damaged; run it again to download it afresh")
     return part.replace(target)
@@ -205,8 +279,7 @@ class Model:
 
     def __init__(self, name: str) -> None:
         self.name = name
-        address, sha256 = MODELS[name]
-        self.file = fetch(address, sha256, HOME / address.rsplit("/", 1)[1])
+        self.file = fetch(*MODELS[name], model_file(name))
         self.server = find_server()
         self.failures = 0
 

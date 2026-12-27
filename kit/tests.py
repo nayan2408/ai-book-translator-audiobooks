@@ -4,6 +4,7 @@
 """
 
 import re
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -380,6 +381,50 @@ for name, chapters in EXPECTED.items():
     except ebook.EbookError:
         found = None
     ok(f"odd book: {name}", found == chapters, found)
+
+# choosing the translation model
+kept = {k: getattr(tr, k) for k in ("HOME", "nvidia", "total_memory")}
+tr.HOME = D / "models"
+tr.HOME.mkdir()
+real_disk, shutil.disk_usage = shutil.disk_usage, lambda p: real_disk(p)._replace(free=int(1e12))
+
+
+def allowed(card: float, memory: float) -> list[str]:
+    tr.nvidia, tr.total_memory = lambda: (card, 13.5), lambda: int(memory * 1024 ** 3)
+    return [c["name"] for c in tr.choices() if not c["why_not"]]
+
+
+platform = sys.platform
+try:
+    sys.platform = "darwin"
+    ok("an 8 GB Mac is offered only the light model", allowed(0, 8) == ["1.8b"], allowed(0, 8))
+    ok("a 16 GB Mac is offered 7b too", allowed(0, 16) == ["1.8b", "7b"], allowed(0, 16))
+    for sys.platform in ("win32", "linux"):
+        ok(f"{sys.platform}: no card, only the light model", allowed(0, 64) == ["1.8b"])
+        ok(f"{sys.platform}: a 24 GB card runs all", allowed(22.5, 32) == list(tr.MODELS))
+        ok(f"{sys.platform}: an 8 GB card stops at 7b", allowed(8, 32) == ["1.8b", "7b"])
+        ok(f"{sys.platform}: too little memory is refused", allowed(0, 2) == [])
+finally:
+    sys.platform = platform
+allowed(0, 8)
+ok("nothing is chosen before a model is there", tr.chosen() == "" and "Saved in" in tr.explain())
+tr.model_file("30b").write_bytes(b"x")
+ok("a model this computer cannot run is not chosen", tr.chosen() == "")
+tr.model_file("1.8b").write_bytes(b"x")
+ok("the downloaded model is chosen", tr.chosen() == "1.8b")
+try:
+    tr.check_choice("30b")
+    refused = ""
+except tr.TranslateError as exc:
+    refused = str(exc)
+ok("a model that will not run is refused with a reason", "needs" in refused, refused)
+shutil.disk_usage = lambda p: real_disk(p)._replace(free=int(1e9))
+tr.nvidia = lambda: (24, 13.5)
+tr.total_memory = lambda: 64 * 1024 ** 3
+ok("a full disk is noticed before downloading", "free disk" in {c["name"]: c for c in tr.choices()}["7b"]["why_not"])
+shutil.disk_usage = real_disk
+for name, value in kept.items():
+    setattr(tr, name, value)
 
 # old encodings
 SAMPLES = {

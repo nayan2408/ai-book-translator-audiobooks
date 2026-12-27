@@ -84,8 +84,8 @@ Everything goes into this folder (`.venv/` and `.cache/`). To uninstall, delete 
 
 ### Mac
 
-`./setup.sh`, as above. It downloads about 350 MB. The first translation downloads its
-model too (1.9 GB). Translation needs Apple silicon.
+`./setup.sh`, as above. It downloads about 350 MB. The first translation asks which
+model you want and downloads that too (from 1.9 GB). Translation needs Apple silicon.
 
 ### Linux
 
@@ -99,7 +99,7 @@ NVIDIA card also the [CUDA toolkit](https://developer.nvidia.com/cuda-downloads)
 ```
 
 It never uses sudo. It fetches Python, ffmpeg, the voice model, llama.cpp and the
-heaviest translation model your NVIDIA card can hold, and warns if it cannot use the
+program that runs translations on your NVIDIA card, and warns if it cannot use the
 card. Allow about 25 GB of disk for a 24 GB card. Without a card it still works, slowly.
 
 To set up a Linux machine from another computer over SSH, run this instead. It copies
@@ -114,19 +114,24 @@ If the connection drops later, a book started from the page keeps going.
 ### Windows
 
 Double-click `setup.bat`. It needs nothing installed beforehand except the NVIDIA
-driver, if you have such a card, and downloads up to 21 GB. Then, wherever this page
+driver, if you have such a card, and downloads about 1 GB. Then, wherever this page
 says `python3`, write `.venv\Scripts\python`.
 
 ### Which translation model
 
-| Model | Download | Chosen for |
+The first time you translate, the page asks which model you want. For each it shows the
+size, where it comes from and the folder it is saved in, and it offers only those that your
+computer can run. Nothing is downloaded before you choose. To remove one, delete its file.
+
+| Model | Download | Suggested for |
 | --- | --- | --- |
 | `1.8b` | 1.9 GB | Macs, and computers without an NVIDIA card |
 | `7b` | 4.2 GB | NVIDIA cards with 8 GB |
 | `7b-q8` | 8.7 GB | NVIDIA cards with 12 GB |
 | `30b` | 19.5 GB | NVIDIA cards with 24 GB |
 
-Choose for yourself with `--model`, on `setup.sh` (Linux), `setup.bat` or `translate.py`.
+Without the page, choose with `--model` on `translate.py`. A Mac with 16 GB of memory or more
+can also run `7b`, and one with 24 GB `7b-q8`; neither has been tried on such a Mac.
 
 ## Translating
 
