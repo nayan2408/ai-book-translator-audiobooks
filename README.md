@@ -62,7 +62,7 @@ python3 translate.py     # a book in another language -> English
 python3 audiobook.py     # an English book -> audiobook
 ```
 
-![The page for choosing a book and its details](docs/page.jpg)
+![The page for choosing a book and its details](website/page.jpg)
 
 Each script opens the page in your browser: choose the book, fill in its details, try a
 sample, press the button. The result lands in `books/`. On [Linux](#linux) and
@@ -220,8 +220,8 @@ pauses, so now and then the light is a sentence off.
 - **Sleep.** The computer is kept awake, but closing a laptop's lid still pauses it.
 
 In the browser it is slower. On the same laptop, a page or so of translation takes about 25
-seconds, which makes a novel some hours of work, and reading aloud runs somewhat faster than
-listening. The page works out the time left on your own computer.
+seconds, so a novel should take three or four hours, and making an audiobook takes about as
+long as listening to it. The page works out the time left on your own computer.
 
 ## How it works
 

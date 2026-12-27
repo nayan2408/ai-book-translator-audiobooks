@@ -136,7 +136,8 @@ needs, and `to_linux.sh` (copies the project, runs `setup.sh`) all that Linux ne
 
 After a change run `.venv/bin/python -m kit.tests` (seconds, no models: odd books,
 encodings, damaged files, failing models), check wording with `--preview` and make
-one short book end to end. Traps already hit:
+one short book end to end. If the page uses what you changed, run `python -m kit.site`, then
+`python -m kit.same` (needs Node): the page's Python must give the same results. Traps already hit:
 
 - Adding the cover with ffmpeg's `-frames:v 1` in the same step as the audio
   cuts the audio to a fraction of a second. Keep the cover step stream-copied.
