@@ -117,6 +117,11 @@ _SYMBOLS: list[tuple[str, str]] = [
     ("¥", " yen"),
     ("½", " a half"),
     ("⅓", " a third"),
+    ("⅔", " two thirds"),
+    ("⅛", " an eighth"),
+    ("⅜", " three eighths"),
+    ("⅝", " five eighths"),
+    ("⅞", " seven eighths"),
     ("¼", " a quarter"),
     ("¾", " three quarters"),
     ("™", ""),
@@ -212,6 +217,8 @@ def normalise_symbols(text: str) -> str:
     text = re.sub(r"(\d)\s*%", r"\1 percent", text)
     text = text.replace("%", " percent")
 
+    # Only mixed numbers need a conjunction: "5½" but "½ a mile".
+    text = re.sub(r"(?<=\d)(?=[½⅓⅔¼¾⅛⅜⅝⅞])", " and", text)
     for symbol, spoken in _SYMBOLS:
         text = text.replace(symbol, spoken)
 

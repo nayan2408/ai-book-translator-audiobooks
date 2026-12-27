@@ -114,6 +114,20 @@ with tempfile.TemporaryDirectory() as d:
     R.last.asked = 0
     c = tr.translate_all(jobs, {}, "English", "1.8b")
     ok("junk in progress file", c == a and R.last.asked == 0)
+
+# fractions
+from kit.narrate import speakable
+
+for written, expected in {
+    "5½ miles": "5 and a half miles",
+    "2⅔ cups": "2 and two thirds cups",
+    "⅛ of it": "an eighth of it",
+    "½ a mile": "a half a mile",
+    "12¾ inches": "12 and three quarters inches",
+}.items():
+    spoken = speakable(written)
+    ok("fractions: " + written, spoken == expected, spoken)
+
 # part files
 from kit.narrate.audio import write_wav, is_whole
 
